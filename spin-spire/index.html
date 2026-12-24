@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+(function () {
+  if (window.CrazyGames) return;
+  var _mem = {};
+  window.CrazyGames = {
+    SDK: {
+      environment: 'disabled',
+      init: function () { return Promise.resolve(); },
+      game: {
+        settings: { muteAudio: false, disableChat: false },
+        addSettingsChangeListener: function () {},
+        removeSettingsChangeListener: function () {},
+        loadingStart: function () {},
+        loadingStop: function () {},
+        gameplayStart: function () {},
+        gameplayStop: function () {},
+        happytime: function () {}
+      },
+      ad: {
+        isAdPlaying: false,
+        hasAdblock: function () { return Promise.resolve(false); },
+        requestAd: function (type, cb) { cb = cb || {}; if (cb.adFinished) try { cb.adFinished(); } catch (e) {} }
+      },
+      banner: { requestBanner: function () { return Promise.resolve(); }, clearAllBanners: function () {} },
+      data: {
+        getItem: function (k) { try { return localStorage.getItem(k); } catch (e) { return _mem[k] || null; } },
+        setItem: function (k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { _mem[k] = String(v); } },
+        removeItem: function (k) { try { localStorage.removeItem(k); } catch (e) { delete _mem[k]; } },
+        clear: function () { _mem = {}; }
+      },
+      user: { isUserAccountAvailable: false, getUser: function () { return Promise.resolve(null); } }
+    }
+  };
+})();
+</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Spin Spire — Slot Synergy Roguelite</title>
+  <style>
+:root {
+  --bg-deep: #070b16;
+  --bg-panel: #10182b;
+  --bg-card: #16213a;
+  --border-subtle: rgba(148, 163, 184, 0.22);
+  --cyan: #38bdf8;
+  --gold: #fbbf24;
+  --emerald: #34d399;
+  --crimson: #fb7185;
+  --violet: #a78bfa;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --font-ui: "Segoe UI", "Meiryo", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #141f3d 0%, var(--bg-deep) 78%);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+}
+
+.app-shell {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.hud-top, .hud-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(10, 16, 32, 0.92);
+  border-bottom: 1px solid var(--border-subtle);
+  z-index: 5;
+  flex-shrink: 0;
+}
+
+.hud-bottom {
+  border-bottom: none;
+  border-top: 1px solid var(--border-subtle);
+  padding: 8px 12px;
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.floor-pill { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+.hp-pill { border-color: rgba(251, 113, 133, 0.45); color: #fecdd3; }
+.shield-pill { border-color: rgba(96, 165, 250, 0.45); color: #bfdbfe; }
+.gold-pill { border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+.shard-pill { border-color: rgba(167, 139, 250, 0.5); color: #ddd6fe; }
+.combo-pill { border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+
+.hud-btn {
+  border: 1px solid var(--border-subtle);
+  background: #1a2540;
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+  white-space: nowrap;
+}
+
+.hud-btn:hover { border-color: var(--cyan); background: #223054; }
+.hud-btn:active { transform: scale(0.95); }
+
+.stage-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 4px;
+}
+
+#gameCanvas {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.relic-bar {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 48%;
+  justify-content: flex-end;
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.relic-chip {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+  cursor: default;
+}
+
+.symbol-tooltip {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(8, 13, 27, 0.96);
+  border: 1px solid var(--cyan);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  max-width: min(440px, 92vw);
+  z-index: 8;
+  pointer-events: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+}
+
+.symbol-tooltip strong { color: var(--gold); }
+.symbol-tooltip .tt-syn { color: #67e8f9; display: block; margin-top: 2px; font-size: 11.5px; }
+
+.btn-spin {
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+  color: #0b0f19;
+  border: 2px solid #fde68a;
+  border-radius: 12px;
+  padding: 9px 26px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
+  transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-spin:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+.btn-spin:active:not(:disabled) { transform: scale(0.96); }
+.btn-spin:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+.btn-primary, .btn-secondary, .btn-ghost, .btn-ad {
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.1s ease, filter 0.15s ease, background 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-sm { padding: 7px 11px; font-size: 12.5px; }
+.btn-lg { padding: 13px 34px; font-size: 17px; }
+
+.btn-primary {
+  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+  color: #ffffff;
+  border-color: rgba(186, 230, 253, 0.45);
+}
+
+.btn-secondary {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+.btn-ad {
+  background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%);
+  color: #ffffff;
+  border-color: rgba(216, 180, 254, 0.5);
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled),
+.btn-ghost:hover:not(:disabled),
+.btn-ad:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-ad:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.overlay-screen {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 20;
+}
+
+.hidden { display: none !important; }
+
+.title-card, .modal-card {
+  width: min(760px, 96vw);
+  max-height: 92%;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #131c33 0%, #0b1122 100%);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.title-card {
+  width: min(560px, 94vw);
+  text-align: center;
+  align-items: center;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.modal-compact {
+  width: min(440px, 94vw);
+  text-align: center;
+}
+
+.title-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: var(--gold);
+}
+
+.game-logo {
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: linear-gradient(135deg, #fde68a 0%, #38bdf8 55%, #c084fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 4px 24px rgba(56, 189, 248, 0.25);
+}
+
+.title-sub {
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.5;
+  max-width: 440px;
+}
+
+.title-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.stat-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.title-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  align-items: center;
+}
+
+.title-sub-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.shop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shop-header h2, .modal-card h2 {
+  font-size: 20px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.shop-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.shop-wallet {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.shop-relic-banner {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.shop-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.choice-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-main);
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.choice-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--cyan);
+  background: #1c2b4a;
+}
+
+.choice-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.choice-card.rarity-uncommon { border-color: rgba(52, 211, 153, 0.5); }
+.choice-card.rarity-rare { border-color: rgba(56, 189, 248, 0.65); }
+.choice-card.rarity-legendary { border-color: rgba(251, 191, 36, 0.8); box-shadow: 0 0 14px rgba(251, 191, 36, 0.16); }
+
+.choice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.choice-icon { font-size: 24px; line-height: 1; }
+.choice-rarity {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  color: #cbd5e1;
+}
+
+.choice-name { font-size: 14px; font-weight: 800; color: #f8fafc; }
+.choice-desc { font-size: 12px; color: #cbd5e1; line-height: 1.38; flex: 1; }
+.choice-price {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.shop-footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.bag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.bag-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  color: var(--text-main);
+}
+
+.bag-item.removable {
+  cursor: pointer;
+  border-color: rgba(251, 113, 133, 0.55);
+}
+
+.bag-item.removable:hover {
+  background: rgba(159, 18, 57, 0.25);
+  border-color: var(--crimson);
+}
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.lab-item {
+  background: var(--bg-card);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lab-item-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.pause-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vol-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.vol-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--cyan);
+}
+
+.pause-row, .pause-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.how-list {
+  text-align: left;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+.result-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.metric-box {
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 12.5px;
+}
+
+.metric-box strong {
+  display: block;
+  font-size: 17px;
+  color: var(--gold);
+}
+
+@media (max-width: 640px) {
+  .hud-top { padding: 5px 7px; gap: 4px; }
+  .hud-bottom { padding: 6px 8px; gap: 4px; }
+  .hud-pill { padding: 3px 7px; font-size: 11px; }
+  .hud-btn { padding: 4px 7px; font-size: 12px; }
+  .btn-spin { padding: 8px 14px; font-size: 13px; }
+  .btn-sm { padding: 6px 8px; font-size: 11px; }
+  .shop-choices { grid-template-columns: 1fr; gap: 6px; }
+  .title-card, .modal-card { padding: 12px; gap: 8px; max-height: 96%; }
+  .shop-header h2, .modal-card h2 { font-size: 17px; }
+  .shop-sub { font-size: 11.5px; }
+  .shop-relic-banner { padding: 6px 9px; font-size: 11.5px; }
+  .choice-card { padding: 8px 10px; gap: 3px; }
+  .choice-icon { font-size: 18px; }
+  .choice-name { font-size: 13px; }
+  .choice-desc { font-size: 11px; line-height: 1.28; }
+  .choice-price { font-size: 11.5px; }
+  .relic-bar { max-width: 62%; top: 4px; right: 6px; }
+  .relic-chip { font-size: 10.5px; padding: 2px 6px; }
+  .shop-footer { justify-content: stretch; gap: 6px; }
+  .shop-footer button { flex: 1 1 44%; font-size: 11.5px; padding: 7px 8px; }
+}
+
+@media (max-width: 480px) {
+  .hud-top .shard-pill { display: none; }
+  .hud-pill { padding: 2px 6px; font-size: 10.5px; }
+  .hud-group { gap: 4px; }
+}
+
+</style>
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- Top HUD -->
+    <header id="hudTop" class="hud-top">
+      <div class="hud-group hud-left">
+        <div class="hud-pill floor-pill" id="pillFloor">F 1/10</div>
+        <div class="hud-pill hp-pill" id="pillHp">HP 60/60</div>
+        <div class="hud-pill shield-pill" id="pillShield">🛡 0</div>
+      </div>
+      <div class="hud-group hud-right">
+        <div class="hud-pill gold-pill" id="pillGold">🪙 10</div>
+        <div class="hud-pill shard-pill" id="pillShards">💎 0</div>
+        <button id="btnLangTop" class="hud-btn" type="button" title="Language">EN</button>
+        <button id="btnMuteTop" class="hud-btn" type="button" title="Mute">🔊</button>
+        <button id="btnPauseTop" class="hud-btn" type="button" title="Pause">⏸</button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main id="stageFrame" class="stage-frame">
+      <canvas id="gameCanvas" width="960" height="580"></canvas>
+
+      <!-- Active Relics + Synergy Banner floating cleanly inside stage top-right / tooltip -->
+      <div id="relicBar" class="relic-bar" aria-label="Relics"></div>
+      <div id="symbolTooltip" class="symbol-tooltip hidden"></div>
+
+      <!-- Title Overlay -->
+      <section id="overlayTitle" class="overlay-screen">
+        <div class="title-card">
+          <div class="title-badge" id="txtTitleBadge">SLOT SYNERGY ROGUELITE</div>
+          <h1 class="game-logo">SPIN SPIRE</h1>
+          <p class="title-sub" id="txtTitleSub">Build a 3×3 reel deck, ignite adjacent symbol combos, and conquer 10 spire floors!</p>
+
+          <div class="title-stats" id="titleStatsRow">
+            <span class="stat-chip" id="statBestFloor">Best Floor: 1</span>
+            <span class="stat-chip" id="statRunsWon">Victories: 0</span>
+            <span class="stat-chip" id="statTitleShards">Shards: 0</span>
+          </div>
+
+          <div class="title-actions">
+            <button id="btnPlay" class="btn-primary btn-lg" type="button">ASCEND SPIRE</button>
+            <div class="title-sub-btns">
+              <button id="btnLab" class="btn-secondary" type="button">PERMANENT LAB</button>
+              <button id="btnTitleHow" class="btn-secondary" type="button">HOW TO PLAY</button>
+              <button id="btnTitleLang" class="btn-ghost" type="button">EN / 日本語</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How To Play Overlay -->
+      <section id="overlayHow" class="overlay-screen hidden">
+        <div class="modal-card modal-compact">
+          <h2 id="txtHowTitle">HOW TO PLAY</h2>
+          <ul class="how-list" id="txtHowList">
+            <li>Press <strong>SPIN</strong> (or <code>Space</code>) to roll 9 symbols from your bag onto the 3×3 Spire Reel.</li>
+            <li>Adjacent symbols trigger <strong>Synergies</strong> (e.g., Sword + Shield, Poison + Fang, Multiplier ×2/×3).</li>
+            <li>After each turn, draft a new symbol in the <strong>Turn Shop</strong>, reroll, or remove weak symbols!</li>
+            <li>Defeat 10 floors including <strong>F5 Mid-Boss</strong> &amp; <strong>F10 Sovereign Boss</strong> to earn Shards for the Permanent Lab.</li>
+          </ul>
+          <button id="btnHowClose" class="btn-primary" type="button">GOT IT</button>
+        </div>
+      </section>
+
+      <!-- Turn Shop / Draft Modal -->
+      <section id="overlayShop" class="overlay-screen hidden">
+        <div class="modal-card shop-card">
+          <div class="shop-header">
+            <div>
+              <h2 id="txtShopTitle">TURN SHOP</h2>
+              <p class="shop-sub" id="txtShopSub">Add a symbol to your bag or refine your reel deck</p>
+            </div>
+            <div class="shop-wallet">
+              <span class="hud-pill gold-pill" id="shopGoldVal">🪙 10</span>
+              <span class="hud-pill bag-count-pill" id="shopBagCount">Bag: 9</span>
+            </div>
+          </div>
+
+          <div id="shopRelicBanner" class="shop-relic-banner hidden"></div>
+
+          <div id="shopChoices" class="shop-choices"></div>
+
+          <div class="shop-footer">
+            <button id="btnShopReroll" class="btn-secondary" type="button">REROLL (3G)</button>
+            <button id="btnShopRemove" class="btn-secondary" type="button">REMOVE SYMBOL (6G)</button>
+            <button id="btnShopAdBoost" class="btn-ad" type="button">AD: +15G &amp; REROLL</button>
+            <button id="btnShopSkip" class="btn-primary" type="button">NEXT SPIN (+2G)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Relic Draft Overlay (Boss / Milestone Floors) -->
+      <section id="overlayRelic" class="overlay-screen hidden">
+        <div class="modal-card">
+          <h2 id="txtRelicTitle">CHOOSE A RELIC</h2>
+          <p class="shop-sub" id="txtRelicSub">Floor cleared! Claim a permanent run relic.</p>
+          <div id="relicChoices" class="shop-choices"></div>
+        </div>
+      </section>
+
+      <!-- Remove Symbol / Bag Inspector Modal -->
+      <section id="overlayBag" class="overlay-screen hidden">
+        <div class="modal-card bag-card">
+          <div class="shop-header">
+            <div>
+              <h2 id="txtBagTitle">SYMBOL BAG</h2>
+              <p class="shop-sub" id="txtBagSub">Your active reel deck</p>
+            </div>
+            <button id="btnBagClose" class="btn-ghost" type="button">✕</button>
+          </div>
+          <div id="bagGrid" class="bag-grid"></div>
+        </div>
+      </section>
+
+      <!-- Permanent Lab Modal -->
+      <section id="overlayLab" class="overlay-screen hidden">
+        <div class="modal-card lab-card">
+          <div class="shop-header">
+            <div>
+              <h2 id="txtLabTitle">SPIRE LAB</h2>
+              <p class="shop-sub" id="txtLabSub">Permanent upgrades across all runs</p>
+            </div>
+            <div class="shop-wallet">
+              <span class="hud-pill shard-pill" id="labShardsVal">💎 0</span>
+              <button id="btnLabClose" class="btn-ghost" type="button">✕</button>
+            </div>
+          </div>
+          <div id="labUpgrades" class="lab-grid"></div>
+          <div class="shop-footer">
+            <button id="btnLabAdShards" class="btn-ad" type="button">AD: +25 SHARDS</button>
+            <button id="btnLabDone" class="btn-primary" type="button">BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Modal -->
+      <section id="overlayPause" class="overlay-screen hidden">
+        <div class="modal-card modal-compact">
+          <h2 id="txtPauseTitle">PAUSED</h2>
+          <div class="pause-controls">
+            <label class="vol-row">
+              <span id="txtVolLabel">Volume</span>
+              <input id="rngVolume" type="range" min="0" max="100" value="70" />
+              <span id="txtVolPct">70%</span>
+            </label>
+            <div class="pause-row">
+              <button id="btnPauseMute" class="btn-secondary" type="button">MUTE: OFF</button>
+              <button id="btnPauseLang" class="btn-secondary" type="button">EN / 日本語</button>
+            </div>
+          </div>
+          <div class="pause-actions">
+            <button id="btnResume" class="btn-primary" type="button">RESUME</button>
+            <button id="btnRestartRun" class="btn-secondary" type="button">NEW RUN</button>
+            <button id="btnPauseMenu" class="btn-ghost" type="button">TITLE MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Run Result (Victory / Defeat) -->
+      <section id="overlayResult" class="overlay-screen hidden">
+        <div class="modal-card modal-compact">
+          <div id="txtResultBadge" class="title-badge">RUN COMPLETE</div>
+          <h2 id="txtResultTitle">VICTORY!</h2>
+          <p id="txtResultSummary" class="shop-sub">You conquered the Spire!</p>
+          <div class="result-metrics" id="resultMetrics"></div>
+          <div class="pause-actions">
+            <button id="btnResultEndless" class="btn-primary hidden" type="button">ENDLESS F11+</button>
+            <button id="btnResultRetry" class="btn-primary" type="button">PLAY AGAIN</button>
+            <button id="btnResultAdRevive" class="btn-ad hidden" type="button">AD: REVIVE (+30 HP)</button>
+            <button id="btnResultLab" class="btn-secondary" type="button">SPIRE LAB</button>
+            <button id="btnResultMenu" class="btn-ghost" type="button">TITLE</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ad Playback Shield Overlay -->
+      <section id="overlayAd" class="overlay-screen hidden">
+        <div class="modal-card modal-compact">
+          <h2 id="txtAdWait">REWARDED AD...</h2>
+          <p class="shop-sub" id="txtAdSub">Audio muted &amp; controls locked while sponsor plays.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Action HUD -->
+    <footer id="hudBottom" class="hud-bottom">
+      <div class="hud-group">
+        <button id="btnBag" class="btn-secondary btn-sm" type="button">🎒 BAG (9)</button>
+        <button id="btnSpeed" class="btn-secondary btn-sm" type="button">⚡ 1X</button>
+      </div>
+      <button id="btnSpin" class="btn-spin" type="button">SPIN (SPACE)</button>
+      <div class="hud-group">
+        <div class="hud-pill combo-pill" id="pillSynergy">SYN: 0</div>
+      </div>
+    </footer>
+  </div>
+
+  
+<script type="module">
+(async function(){
+  const B = {"order":[["src/data.js","// Spin Spire Core Game Data: 24 Symbols, 10 Relics, 10 Floors + Endless, 5 Lab Upgrades\n\nexport const RARITY_COLORS = {\n  common: \"#94a3b8\",\n  uncommon: \"#34d399\",\n  rare: \"#38bdf8\",\n  legendary: \"#fbbf24\"\n};\n\nexport const SYMBOLS = [\n  {\n    id: \"sword\",\n    icon: \"\u2694\ufe0f\",\n    rarity: \"common\",\n    cost: 4,\n    accent: \"#f87171\",\n    nameEn: \"Iron Sword\",\n    nameJa: \"\u9244\u306e\u5263\",\n    descEn: \"Deal 5 ATK.\",\n    descJa: \"\u653b\u6483\u529b+5\u3002\",\n    synEn: \"+3 ATK per adjacent Shield or Knight.\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u76fe\u307e\u305f\u306f\u9a0e\u58eb\u3054\u3068\u306b\u653b\u6483+3\u3002\"\n  },\n  {\n    id: \"dagger\",\n    icon: \"\ud83d\udde1\ufe0f\",\n    rarity: \"common\",\n    cost: 4,\n    accent: \"#fb7185\",\n    nameEn: \"Twin Dagger\",\n    nameJa: \"\u53cc\u77ed\u5263\",\n    descEn: \"Deal 3\u00d72 (6) ATK.\",\n    descJa: \"3\u00d72(\u8a086)\u306e\u9023\u7d9a\u653b\u6483\u3002\",\n    synEn: \"+2 ATK per adjacent Poison Vial or Dagger.\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u6bd2\u74f6\u30fb\u53cc\u77ed\u5263\u3054\u3068\u306b\u653b\u6483+2\u3002\"\n  },\n  {\n    id: \"shield\",\n    icon: \"\ud83d\udee1\ufe0f\",\n    rarity: \"common\",\n    cost: 4,\n    accent: \"#60a5fa\",\n    nameEn: \"Oak Shield\",\n    nameJa: \"\u6a2b\u306e\u76fe\",\n    descEn: \"Gain 6 Block.\",\n    descJa: \"\u30b7\u30fc\u30eb\u30c9+6\u3002\",\n    synEn: \"+4 Block if adjacent to Sword or Bastion.\",\n    synJa: \"\u5263\u304b\u57ce\u585e\u306b\u96a3\u63a5\u3067\u30b7\u30fc\u30eb\u30c9+4\u3002\"\n  },\n  {\n    id: \"coin\",\n    icon: \"\ud83e\ude99\",\n    rarity: \"common\",\n    cost: 3,\n    accent: \"#fbbf24\",\n    nameEn: \"Gold Coin\",\n    nameJa: \"\u91d1\u8ca8\",\n    descEn: \"Gain +4 Gold.\",\n    descJa: \"\u30b4\u30fc\u30eb\u30c9+4\u7372\u5f97\u3002\",\n    synEn: \"+3 Gold per adjacent Coin or Crown.\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u91d1\u8ca8\u30fb\u738b\u51a0\u3054\u3068\u306b+3G\u3002\"\n  },\n  {\n    id: \"poison\",\n    icon: \"\ud83e\uddea\",\n    rarity: \"common\",\n    cost: 4,\n    accent: \"#4ade80\",\n    nameEn: \"Poison Vial\",\n    nameJa: \"\u6bd2\u306e\u5c0f\u74f6\",\n    descEn: \"Apply 3 Poison.\",\n    descJa: \"\u6575\u306b\u6bd23\u3092\u4ed8\u4e0e\u3002\",\n    synEn: \"+2 Poison per adjacent Fang or Alchemist.\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u6bd2\u7259\u30fb\u932c\u91d1\u8853\u5e2b\u3054\u3068\u306b\u6bd2+2\u3002\"\n  },\n  {\n    id: \"spark\",\n    icon: \"\u26a1\",\n    rarity: \"common\",\n    cost: 5,\n    accent: \"#38bdf8\",\n    nameEn: \"Spark Rune\",\n    nameJa: \"\u96f7\u306e\u30eb\u30fc\u30f3\",\n    descEn: \"4 Lightning (pierces Block).\",\n    descJa: \"\u76fe\u8cab\u901a\u306e\u96f7\u30c0\u30e1\u30fc\u30b84\u3002\",\n    synEn: \"+3 Lightning per adjacent Spark or Storm.\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u96f7\u30fb\u5d50\u306e\u30aa\u30fc\u30d6\u3054\u3068\u306b\u96f7+3\u3002\"\n  },\n  {\n    id: \"herb\",\n    icon: \"\ud83c\udf3f\",\n    rarity: \"common\",\n    cost: 4,\n    accent: \"#34d399\",\n    nameEn: \"Healing Herb\",\n    nameJa: \"\u7652\u3084\u3057\u306e\u85ac\u8349\",\n    descEn: \"Heal 3 HP & +2 Block.\",\n    descJa: \"HP3\u56de\u5fa9\uff06\u30b7\u30fc\u30eb\u30c9+2\u3002\",\n    synEn: \"+3 Heal if adjacent to Alchemist or Phoenix.\",\n    synJa: \"\u932c\u91d1\u8853\u5e2b\u304b\u4e0d\u6b7b\u9ce5\u306b\u96a3\u63a5\u3067\u56de\u5fa9+3\u3002\"\n  },\n  {\n    id: \"torch\",\n    icon: \"\ud83d\udd25\",\n    rarity: \"common\",\n    cost: 4,\n    accent: \"#fb923c\",\n    nameEn: \"Flame Torch\",\n    nameJa: \"\u696d\u706b\u306e\u677e\u660e\",\n    descEn: \"Deal 4 ATK.\",\n    descJa: \"\u653b\u6483\u529b+4\u3002\",\n    synEn: \"Ignites adjacent Bomb (+6 DMG) & Coin (+2G).\",\n    synJa: \"\u96a3\u63a5\u306e\u7206\u5f3e(+6)\u3068\u91d1\u8ca8(+2G)\u3092\u5f37\u5316\u3002\"\n  },\n  {\n    id: \"golem\",\n    icon: \"\ud83d\uddff\",\n    rarity: \"uncommon\",\n    cost: 7,\n    accent: \"#94a3b8\",\n    nameEn: \"Stone Golem\",\n    nameJa: \"\u77f3\u306e\u30b4\u30fc\u30ec\u30e0\",\n    descEn: \"+5 Block & 4 ATK.\",\n    descJa: \"\u30b7\u30fc\u30eb\u30c9+5\uff06\u653b\u6483+4\u3002\",\n    synEn: \"+4 ATK when landed on the Bottom Row.\",\n    synJa: \"\u6700\u4e0b\u6bb5\u306b\u6b62\u307e\u308b\u3068\u653b\u6483+4\u3002\"\n  },\n  {\n    id: \"fang\",\n    icon: \"\ud83d\udc0d\",\n    rarity: \"uncommon\",\n    cost: 7,\n    accent: \"#22c55e\",\n    nameEn: \"Venom Fang\",\n    nameJa: \"\u86c7\u6bd2\u306e\u7259\",\n    descEn: \"4 ATK & 2 Poison.\",\n    descJa: \"\u653b\u6483+4\uff06\u6bd22\u4ed8\u4e0e\u3002\",\n    synEn: \"Adjacent Poison triggers instant Poison burst!\",\n    synJa: \"\u6bd2\u74f6\u306b\u96a3\u63a5\u3067\u6bd2\u306e\u5373\u6642\u7206\u767a\u304c\u767a\u751f\uff01\"\n  },\n  {\n    id: \"storm\",\n    icon: \"\ud83c\udf29\ufe0f\",\n    rarity: \"uncommon\",\n    cost: 8,\n    accent: \"#0ea5e9\",\n    nameEn: \"Storm Orb\",\n    nameJa: \"\u5d50\u306e\u30aa\u30fc\u30d6\",\n    descEn: \"6 Lightning (pierces Block).\",\n    descJa: \"\u76fe\u8cab\u901a\u306e\u96f7\u30c0\u30e1\u30fc\u30b86\u3002\",\n    synEn: \"+4 Lightning per Spark or Magnet anywhere.\",\n    synJa: \"\u76e4\u9762\u306e\u96f7\u30fb\u78c1\u77f31\u3064\u306b\u3064\u304d\u96f7+4\u3002\"\n  },\n  {\n    id: \"mult2\",\n    icon: \"\u2716\ufe0f\",\n    rarity: \"uncommon\",\n    cost: 9,\n    accent: \"#e879f9\",\n    nameEn: \"2\u00d7 Amplifier\",\n    nameJa: \"2\u500d\u5897\u5e45\u5668\",\n    descEn: \"Multiplies orthogonal neighbors \u00d72.\",\n    descJa: \"\u4e0a\u4e0b\u5de6\u53f3\u306e\u96a3\u63a5\u30b7\u30f3\u30dc\u30eb\u52b9\u679c\u30922\u500d\u3002\",\n    synEn: \"Stacks with Clockwork Gear (+1\u00d7 bonus).\",\n    synJa: \"\u6b6f\u8eca\u3068\u96a3\u63a5\u3067\u3055\u3089\u306b\u500d\u7387+1\u00d7\u3002\"\n  },\n  {\n    id: \"bomb\",\n    icon: \"\ud83d\udca3\",\n    rarity: \"uncommon\",\n    cost: 6,\n    accent: \"#f97316\",\n    nameEn: \"Blast Bomb\",\n    nameJa: \"\u7206\u88c2\u30dc\u30e0\",\n    descEn: \"13 Heavy ATK (2 uses).\",\n    descJa: \"\u9ad8\u5a01\u529b13\u30c0\u30e1\u30fc\u30b8(2\u56de\u4f7f\u7528\u3067\u6d88\u6ec5)\u3002\",\n    synEn: \"+6 DMG if adjacent to Flame Torch.\",\n    synJa: \"\u677e\u660e\u306b\u96a3\u63a5\u3067\u30c0\u30e1\u30fc\u30b8+6\u3002\"\n  },\n  {\n    id: \"alchemist\",\n    icon: \"\u2697\ufe0f\",\n    rarity: \"uncommon\",\n    cost: 8,\n    accent: \"#a78bfa\",\n    nameEn: \"Alchemist\",\n    nameJa: \"\u932c\u91d1\u8853\u5e2b\",\n    descEn: \"+2 Poison, +2 Heal, +3 Gold.\",\n    descJa: \"\u6bd22\u30fbHP2\u56de\u5fa9\u30fb\u91d1\u8ca8+3\u3002\",\n    synEn: \"Doubles output if adjacent to Poison or Herb.\",\n    synJa: \"\u6bd2\u74f6\u304b\u85ac\u8349\u306b\u96a3\u63a5\u3067\u52b9\u679c2\u500d\u3002\"\n  },\n  {\n    id: \"knight\",\n    icon: \"\ud83d\udee1\ufe0f\",\n    rarity: \"uncommon\",\n    cost: 8,\n    accent: \"#38bdf8\",\n    nameEn: \"Spire Knight\",\n    nameJa: \"\u5c16\u5854\u306e\u9a0e\u58eb\",\n    descEn: \"7 ATK & +4 Block.\",\n    descJa: \"\u653b\u6483+7\uff06\u30b7\u30fc\u30eb\u30c9+4\u3002\",\n    synEn: \"+4 ATK per adjacent Sword or Shield.\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u5263\u30fb\u76fe\u3054\u3068\u306b\u653b\u6483+4\u3002\"\n  },\n  {\n    id: \"magnet\",\n    icon: \"\ud83e\uddf2\",\n    rarity: \"uncommon\",\n    cost: 7,\n    accent: \"#f43f5e\",\n    nameEn: \"Flux Magnet\",\n    nameJa: \"\u78c1\u529b\u78c1\u77f3\",\n    descEn: \"+2 Lightning & +2 Gold.\",\n    descJa: \"\u96f7+2\uff06\u91d1\u8ca8+2\u3002\",\n    synEn: \"+3 Gold & +3 Lightning per Coin or Gear on reel.\",\n    synJa: \"\u76e4\u9762\u306e\u91d1\u8ca8\u30fb\u6b6f\u8eca\u3054\u3068\u306b\u91d1\u8ca8+3\uff06\u96f7+3\u3002\"\n  },\n  {\n    id: \"gear\",\n    icon: \"\u2699\ufe0f\",\n    rarity: \"rare\",\n    cost: 11,\n    accent: \"#cbd5e1\",\n    nameEn: \"Clockwork Gear\",\n    nameJa: \"\u6642\u8a08\u4ed5\u639b\u3051\u306e\u6b6f\u8eca\",\n    descEn: \"4 ATK, +4 Block & +1 Reroll every 3 spins.\",\n    descJa: \"\u653b\u64834\u30fb\u76fe4\u30013\u56de\u8ee2\u3054\u3068\u306b\u7121\u6599\u30ea\u30ed\u30fc\u30eb+1\u3002\",\n    synEn: \"Boosts adjacent Amplifiers by +1\u00d7.\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u5897\u5e45\u5668\u306e\u500d\u7387\u3092+1\u00d7\u5f37\u5316\u3002\"\n  },\n  {\n    id: \"crown\",\n    icon: \"\ud83d\udc51\",\n    rarity: \"rare\",\n    cost: 12,\n    accent: \"#facc15\",\n    nameEn: \"Royal Crown\",\n    nameJa: \"\u738b\u5bb6\u306e\u51a0\",\n    descEn: \"+8 Gold & 5 ATK.\",\n    descJa: \"\u91d1\u8ca8+8\uff06\u653b\u6483+5\u3002\",\n    synEn: \"Adjacent Gold Coins yield double Gold!\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u91d1\u8ca8\u306e\u7372\u5f97\u30b4\u30fc\u30eb\u30c92\u500d\uff01\"\n  },\n  {\n    id: \"bastion\",\n    icon: \"\ud83c\udff0\",\n    rarity: \"rare\",\n    cost: 11,\n    accent: \"#60a5fa\",\n    nameEn: \"Iron Bastion\",\n    nameJa: \"\u9244\u58c1\u306e\u57ce\u585e\",\n    descEn: \"+12 Block.\",\n    descJa: \"\u30b7\u30fc\u30eb\u30c9+12\u3002\",\n    synEn: \"Deals 35% of total turn Block as bonus ATK!\",\n    synJa: \"\u3053\u306e\u30bf\u30fc\u30f3\u306e\u5408\u8a08\u30b7\u30fc\u30eb\u30c935%\u3092\u653b\u6483\u306b\u5909\u63db\uff01\"\n  },\n  {\n    id: \"ruby\",\n    icon: \"\u2666\ufe0f\",\n    rarity: \"rare\",\n    cost: 11,\n    accent: \"#ef4444\",\n    nameEn: \"Blood Ruby\",\n    nameJa: \"\u8840\u67d3\u3081\u306e\u30eb\u30d3\u30fc\",\n    descEn: \"11 ATK (costs 2 HP).\",\n    descJa: \"\u653b\u6483+11\uff08\u81ea\u50b72\u30c0\u30e1\u30fc\u30b8\uff09\u3002\",\n    synEn: \"+8 ATK when your HP is below 60%.\",\n    synJa: \"HP60%\u672a\u6e80\u306e\u3068\u304d\u3055\u3089\u306b\u653b\u6483+8\u3002\"\n  },\n  {\n    id: \"frost\",\n    icon: \"\u2744\ufe0f\",\n    rarity: \"rare\",\n    cost: 10,\n    accent: \"#67e8f9\",\n    nameEn: \"Frost Crystal\",\n    nameJa: \"\u6c37\u7d50\u306e\u7d50\u6676\",\n    descEn: \"+6 Block & Chill (25% weaker foe hit).\",\n    descJa: \"\u76fe+6\uff06\u51cd\u7d50\uff08\u6575\u306e\u653b\u6483\u529b25%\u6e1b\u5c11\uff09\u3002\",\n    synEn: \"+4 Block per adjacent Shield or Core.\",\n    synJa: \"\u96a3\u63a5\u3059\u308b\u76fe\u30fb\u30b3\u30a2\u3054\u3068\u306b\u30b7\u30fc\u30eb\u30c9+4\u3002\"\n  },\n  {\n    id: \"mult3\",\n    icon: \"\ud83d\udca0\",\n    rarity: \"legendary\",\n    cost: 16,\n    accent: \"#f472b6\",\n    nameEn: \"3\u00d7 Arcane Prism\",\n    nameJa: \"3\u500d\u9b54\u5c0e\u30d7\u30ea\u30ba\u30e0\",\n    descEn: \"Triples (\u00d73) all orthogonal neighbors!\",\n    descJa: \"\u4e0a\u4e0b\u5de6\u53f3\u306e\u96a3\u63a5\u30b7\u30f3\u30dc\u30eb\u52b9\u679c\u30923\u500d\uff01\",\n    synEn: \"Ultimate multiplier for Sword, Spark, Coin & Shield.\",\n    synJa: \"\u5263\u30fb\u96f7\u30fb\u91d1\u8ca8\u30fb\u76fe\u3068\u7d44\u3080\u3068\u7206\u767a\u7684\u30b3\u30f3\u30dc\u3002\"\n  },\n  {\n    id: \"phoenix\",\n    icon: \"\ud83e\udd85\",\n    rarity: \"legendary\",\n    cost: 16,\n    accent: \"#fb923c\",\n    nameEn: \"Phoenix Feather\",\n    nameJa: \"\u4e0d\u6b7b\u9ce5\u306e\u7fbd\u6839\",\n    descEn: \"10 ATK & Heal 6 HP.\",\n    descJa: \"\u653b\u6483+10\uff06HP6\u56de\u5fa9\u3002\",\n    synEn: \"+12 Flame ATK if adjacent to Torch or Ruby.\",\n    synJa: \"\u677e\u660e\u304b\u30eb\u30d3\u30fc\u306b\u96a3\u63a5\u3067\u708e\u4e0a+12\u30c0\u30e1\u30fc\u30b8\u3002\"\n  },\n  {\n    id: \"core\",\n    icon: \"\ud83c\udf1f\",\n    rarity: \"legendary\",\n    cost: 18,\n    accent: \"#fde047\",\n    nameEn: \"Spire Core\",\n    nameJa: \"\u5c16\u5854\u306e\u30b3\u30a2\",\n    descEn: \"8 ATK, +8 Block, 6 Lightning, +6 Gold.\",\n    descJa: \"\u653b\u64838\u30fb\u76fe8\u30fb\u96f76\u30fb\u91d1\u8ca86\u3002\",\n    synEn: \"Boosts every symbol in its Row & Column by +35%!\",\n    synJa: \"\u540c\u3058\u7e26\u5217\u30fb\u6a2a\u5217\u306e\u5168\u30b7\u30f3\u30dc\u30eb\u3092+35%\u5f37\u5316\uff01\"\n  }\n];\n\nexport const SYMBOL_MAP = Object.fromEntries(SYMBOLS.map((s) => [s.id, s]));\n\n// Override Knight emoji to distinct helmet/knight icon so it never collides visually with Shield\nSYMBOL_MAP.knight.icon = \"\u2694\ufe0f\";\nSYMBOL_MAP.knight.badge = \"\ud83d\udee1\ufe0f\u2694\";\nSYMBOL_MAP.knight.icon = \"\ud83e\udd3a\";\n\nexport const RELICS = [\n  {\n    id: \"whetstone\",\n    icon: \"\ud83e\udea8\",\n    cost: 14,\n    nameEn: \"Whetstone\",\n    nameJa: \"\u540d\u5320\u306e\u7825\u77f3\",\n    descEn: \"+2 ATK to every Sword & Dagger.\",\n    descJa: \"\u5168\u3066\u306e\u5263\u30fb\u77ed\u5263\u306e\u653b\u6483\u529b+2\u3002\"\n  },\n  {\n    id: \"aegisCore\",\n    icon: \"\ud83d\udd37\",\n    cost: 16,\n    nameEn: \"Aegis Core\",\n    nameJa: \"\u30a4\u30fc\u30b8\u30b9\u306e\u6838\",\n    descEn: \"Retain 40% of your Block between turns.\",\n    descJa: \"\u30bf\u30fc\u30f3\u7d42\u4e86\u6642\u306b\u30b7\u30fc\u30eb\u30c9\u306e40%\u3092\u6301\u3061\u8d8a\u3059\u3002\"\n  },\n  {\n    id: \"teslaCoil\",\n    icon: \"\ud83d\udd0b\",\n    cost: 15,\n    nameEn: \"Tesla Coil\",\n    nameJa: \"\u30c6\u30b9\u30e9\u30b3\u30a4\u30eb\",\n    descEn: \"Deal +4 Lightning DMG on every spin.\",\n    descJa: \"\u6bce\u30b9\u30d4\u30f3\u81ea\u52d5\u3067\u96f7\u30c0\u30e1\u30fc\u30b8+4\u3002\"\n  },\n  {\n    id: \"goldenIdol\",\n    icon: \"\ud83c\udffa\",\n    cost: 14,\n    nameEn: \"Golden Idol\",\n    nameJa: \"\u9ec4\u91d1\u306e\u5076\u50cf\",\n    descEn: \"Gain +3 bonus Gold on every spin.\",\n    descJa: \"\u6bce\u30b9\u30d4\u30f3\u81ea\u52d5\u3067\u30b4\u30fc\u30eb\u30c9+3\u3002\"\n  },\n  {\n    id: \"vampFang\",\n    icon: \"\ud83e\udd87\",\n    cost: 15,\n    nameEn: \"Vampiric Fang\",\n    nameJa: \"\u5438\u8840\u306e\u7259\",\n    descEn: \"Heal 4 HP whenever you defeat an enemy.\",\n    descJa: \"\u6575\u3092\u5012\u3059\u305f\u3073\u306bHP\u30924\u56de\u5fa9\u3002\"\n  },\n  {\n    id: \"loadedDice\",\n    icon: \"\ud83c\udfb2\",\n    cost: 16,\n    nameEn: \"Loaded Dice\",\n    nameJa: \"\u30a4\u30ab\u30b5\u30de\u30c0\u30a4\u30b9\",\n    descEn: \"Higher chance for Rare & Legendary shop symbols.\",\n    descJa: \"\u30b7\u30e7\u30c3\u30d7\u3067\u30ec\u30a2\u30fb\u30ec\u30b8\u30a7\u30f3\u30c0\u30ea\u30fc\u306e\u51fa\u73fe\u7387UP\u3002\"\n  },\n  {\n    id: \"toxicFlask\",\n    icon: \"\u2620\ufe0f\",\n    cost: 14,\n    nameEn: \"Toxic Flask\",\n    nameJa: \"\u731b\u6bd2\u306e\u30d5\u30e9\u30b9\u30b3\",\n    descEn: \"Enemies start combat with 4 Poison.\",\n    descJa: \"\u6226\u95d8\u958b\u59cb\u6642\u306b\u6575\u3078\u6bd24\u3092\u4ed8\u4e0e\u3002\"\n  },\n  {\n    id: \"runicCompass\",\n    icon: \"\ud83e\udded\",\n    cost: 17,\n    nameEn: \"Runic Compass\",\n    nameJa: \"\u30eb\u30fc\u30f3\u306e\u7f85\u91dd\u76e4\",\n    descEn: \"Center reel cell (1,1) gains +50% output!\",\n    descJa: \"\u4e2d\u592e\u30de\u30b9\u306e\u30b7\u30f3\u30dc\u30eb\u52b9\u679c\u304c+50%\u5f37\u5316\uff01\"\n  },\n  {\n    id: \"merchantSeal\",\n    icon: \"\ud83d\udcdc\",\n    cost: 13,\n    nameEn: \"Merchant Seal\",\n    nameJa: \"\u5546\u4eba\u306e\u5370\u7ae0\",\n    descEn: \"Shop symbols & removals cost 25% less.\",\n    descJa: \"\u30b7\u30e7\u30c3\u30d7\u8cfc\u5165\u3068\u524a\u9664\u306e\u4fa1\u683c\u304c25%OFF\u3002\"\n  },\n  {\n    id: \"chronoSpring\",\n    icon: \"\u23f3\",\n    cost: 15,\n    nameEn: \"Chrono Spring\",\n    nameJa: \"\u30af\u30ed\u30ce\u306e\u30bc\u30f3\u30de\u30a4\",\n    descEn: \"+1 Free Shop Reroll on every new floor.\",\n    descJa: \"\u65b0\u3057\u3044\u968e\u5c64\u306b\u9032\u3080\u305f\u3073\u7121\u6599\u30ea\u30ed\u30fc\u30eb+1\u3002\"\n  }\n];\n\nexport const RELIC_MAP = Object.fromEntries(RELICS.map((r) => [r.id, r]));\n\nexport const LAB_UPGRADES = [\n  {\n    id: \"vitalCore\",\n    icon: \"\u2764\ufe0f\",\n    maxRank: 5,\n    baseCost: 10,\n    stepCost: 8,\n    nameEn: \"Vital Core\",\n    nameJa: \"\u751f\u547d\u306e\u6838\",\n    descEn: \"+10 Max HP per rank.\",\n    descJa: \"\u30e9\u30f3\u30af\u6bce\u306b\u6700\u5927HP +10\u3002\"\n  },\n  {\n    id: \"gildedPouch\",\n    icon: \"\ud83d\udcb0\",\n    maxRank: 5,\n    baseCost: 10,\n    stepCost: 8,\n    nameEn: \"Gilded Pouch\",\n    nameJa: \"\u9ec4\u91d1\u306e\u9769\u888b\",\n    descEn: \"+8 Starting Gold per rank.\",\n    descJa: \"\u30e9\u30f3\u30af\u6bce\u306b\u521d\u671f\u30b4\u30fc\u30eb\u30c9 +8\u3002\"\n  },\n  {\n    id: \"arcaneForge\",\n    icon: \"\ud83d\udd28\",\n    maxRank: 5,\n    baseCost: 14,\n    stepCost: 10,\n    nameEn: \"Arcane Forge\",\n    nameJa: \"\u9b54\u5c0e\u306e\u7089\",\n    descEn: \"+10% All DMG & Block per rank.\",\n    descJa: \"\u30e9\u30f3\u30af\u6bce\u306b\u5168\u653b\u6483\uff06\u30b7\u30fc\u30eb\u30c9 +10%\u3002\"\n  },\n  {\n    id: \"masterBag\",\n    icon: \"\ud83c\udf92\",\n    maxRank: 3,\n    baseCost: 18,\n    stepCost: 14,\n    nameEn: \"Master Bag\",\n    nameJa: \"\u9054\u4eba\u306e\u888b\",\n    descEn: \"+1 Free Reroll & +1 Uncommon/Rare starter.\",\n    descJa: \"\u521d\u671f\u7121\u6599\u30ea\u30ed\u30fc\u30eb+1\uff06\u4e0a\u4f4d\u30b7\u30f3\u30dc\u30eb\u8ffd\u52a0\u3002\"\n  },\n  {\n    id: \"relicVault\",\n    icon: \"\ud83c\udfc6\",\n    maxRank: 2,\n    baseCost: 24,\n    stepCost: 22,\n    nameEn: \"Relic Vault\",\n    nameJa: \"\u907a\u7269\u306e\u5b9d\u7269\u5eab\",\n    descEn: \"Start each run with +1 random Relic.\",\n    descJa: \"\u5192\u967a\u958b\u59cb\u6642\u306b\u30e9\u30f3\u30c0\u30e0\u306a\u30ec\u30ea\u30c3\u30af+1\u500b\u3002\"\n  }\n];\n\nconst FLOOR_TEMPLATES = [\n  {\n    floor: 1,\n    id: \"slime\",\n    nameEn: \"Slime Sentry\",\n    nameJa: \"\u30b9\u30e9\u30a4\u30e0\u54e8\u5175\",\n    maxHp: 20,\n    color: \"#34d399\",\n    isBoss: false,\n    relicDrop: false,\n    goldReward: 8,\n    intents: [\n      { type: \"attack\", dmg: 5, block: 0, poison: 0 },\n      { type: \"hybrid\", dmg: 4, block: 4, poison: 0 }\n    ]\n  },\n  {\n    floor: 2,\n    id: \"goblin\",\n    nameEn: \"Rust Goblin\",\n    nameJa: \"\u9306\u3073\u306e\u30b4\u30d6\u30ea\u30f3\",\n    maxHp: 32,\n    color: \"#fb923c\",\n    isBoss: false,\n    relicDrop: true,\n    goldReward: 10,\n    intents: [\n      { type: \"attack\", dmg: 7, block: 0, poison: 0 },\n      { type: \"poison\", dmg: 5, block: 0, poison: 1 }\n    ]\n  },\n  {\n    floor: 3,\n    id: \"spider\",\n    nameEn: \"Venom Spider\",\n    nameJa: \"\u30f4\u30a7\u30ce\u30e0\u30fb\u30b9\u30d1\u30a4\u30c0\u30fc\",\n    maxHp: 46,\n    color: \"#a78bfa\",\n    isBoss: false,\n    relicDrop: false,\n    goldReward: 11,\n    intents: [\n      { type: \"poison\", dmg: 6, block: 0, poison: 2 },\n      { type: \"attack\", dmg: 9, block: 0, poison: 0 }\n    ]\n  },\n  {\n    floor: 4,\n    id: \"construct\",\n    nameEn: \"Volt Construct\",\n    nameJa: \"\u30dc\u30eb\u30c8\u30fb\u30b3\u30f3\u30b9\u30c8\u30e9\u30af\u30c8\",\n    maxHp: 62,\n    color: \"#38bdf8\",\n    isBoss: false,\n    relicDrop: true,\n    goldReward: 12,\n    intents: [\n      { type: \"hybrid\", dmg: 7, block: 8, poison: 0 },\n      { type: \"attack\", dmg: 11, block: 0, poison: 0 }\n    ]\n  },\n  {\n    floor: 5,\n    id: \"warden\",\n    nameEn: \"Iron Warden (BOSS)\",\n    nameJa: \"\u9244\u58c1\u306e\u756a\u4eba\uff08\u30dc\u30b9\uff09\",\n    maxHp: 94,\n    color: \"#fbbf24\",\n    isBoss: true,\n    relicDrop: true,\n    goldReward: 18,\n    intents: [\n      { type: \"hybrid\", dmg: 8, block: 10, poison: 0 },\n      { type: \"heavy\", dmg: 14, block: 0, poison: 0 },\n      { type: \"attack\", dmg: 10, block: 4, poison: 0 }\n    ]\n  },\n  {\n    floor: 6,\n    id: \"imps\",\n    nameEn: \"Cinder Imp Duo\",\n    nameJa: \"\u7070\u71fc\u306e\u53cc\u30a4\u30f3\u30d7\",\n    maxHp: 112,\n    color: \"#f97316\",\n    isBoss: false,\n    relicDrop: false,\n    goldReward: 14,\n    intents: [\n      { type: \"multi\", dmg: 6, hits: 2, block: 0, poison: 0 },\n      { type: \"attack\", dmg: 13, block: 0, poison: 0 }\n    ]\n  },\n  {\n    floor: 7,\n    id: \"lich\",\n    nameEn: \"Frost Lich\",\n    nameJa: \"\u6c37\u971c\u306e\u30ea\u30c3\u30c1\",\n    maxHp: 134,\n    color: \"#67e8f9\",\n    isBoss: false,\n    relicDrop: false,\n    goldReward: 15,\n    intents: [\n      { type: \"hybrid\", dmg: 10, block: 9, poison: 0 },\n      { type: \"heavy\", dmg: 15, block: 0, poison: 0 }\n    ]\n  },\n  {\n    floor: 8,\n    id: \"wyvern\",\n    nameEn: \"Storm Wyvern\",\n    nameJa: \"\u5d50\u306e\u30ef\u30a4\u30d0\u30fc\u30f3\",\n    maxHp: 160,\n    color: \"#60a5fa\",\n    isBoss: false,\n    relicDrop: true,\n    goldReward: 17,\n    intents: [\n      { type: \"multi\", dmg: 8, hits: 2, block: 0, poison: 0 },\n      { type: \"attack\", dmg: 16, block: 5, poison: 0 }\n    ]\n  },\n  {\n    floor: 9,\n    id: \"obsidian\",\n    nameEn: \"Obsidian Knight\",\n    nameJa: \"\u9ed2\u66dc\u306e\u9a0e\u58eb\",\n    maxHp: 190,\n    color: \"#e879f9\",\n    isBoss: false,\n    relicDrop: false,\n    goldReward: 18,\n    intents: [\n      { type: \"hybrid\", dmg: 12, block: 12, poison: 0 },\n      { type: \"heavy\", dmg: 19, block: 0, poison: 0 }\n    ]\n  },\n  {\n    floor: 10,\n    id: \"sovereign\",\n    nameEn: \"Spire Sovereign (FINAL BOSS)\",\n    nameJa: \"\u5c16\u5854\u306e\u8987\u738b\uff08\u6700\u7d42\u30dc\u30b9\uff09\",\n    maxHp: 245,\n    color: \"#f43f5e\",\n    isBoss: true,\n    relicDrop: true,\n    goldReward: 30,\n    intents: [\n      { type: \"hybrid\", dmg: 14, block: 12, poison: 0 },\n      { type: \"multi\", dmg: 10, hits: 2, block: 0, poison: 0 },\n      { type: \"poison\", dmg: 13, block: 6, poison: 2 }\n    ]\n  }\n];\n\nexport function getEnemyForFloor(floor) {\n  if (floor <= FLOOR_TEMPLATES.length) {\n    const tpl = FLOOR_TEMPLATES[floor - 1];\n    return structuredClone(tpl);\n  }\n  const idx = (floor - 1) % FLOOR_TEMPLATES.length;\n  const base = structuredClone(FLOOR_TEMPLATES[idx]);\n  const scale = 1 + (floor - 10) * 0.24;\n  base.floor = floor;\n  base.isBoss = floor % 5 === 0;\n  base.relicDrop = floor % 2 === 0 || base.isBoss;\n  base.maxHp = Math.round(245 * scale);\n  base.goldReward = Math.round(20 + (floor - 10) * 3);\n  base.nameEn = `${base.nameEn.replace(\" (BOSS)\", \"\").replace(\" (FINAL BOSS)\", \"\")} +${floor - 10}`;\n  base.nameJa = `${base.nameJa.replace(\"\uff08\u30dc\u30b9\uff09\", \"\").replace(\"\uff08\u6700\u7d42\u30dc\u30b9\uff09\", \"\")} +${floor - 10}`;\n  base.intents = base.intents.map((it) => ({\n    ...it,\n    dmg: Math.round(it.dmg * (1 + (floor - 10) * 0.14)),\n    block: Math.round((it.block || 0) * (1 + (floor - 10) * 0.12))\n  }));\n  return base;\n}\n"],["src/i18n.js","// Bilingual Localization: English default + Automatic ja detection\n\nexport const STRINGS = {\n  en: {\n    titleBadge: \"SLOT SYNERGY ROGUELITE\",\n    titleSub: \"Build a 3\u00d73 reel deck, ignite adjacent symbol combos, and conquer 10 spire floors!\",\n    playBtn: \"ASCEND SPIRE\",\n    labBtn: \"PERMANENT LAB\",\n    howBtn: \"HOW TO PLAY\",\n    bestFloor: \"Best Floor\",\n    victories: \"Victories\",\n    shards: \"Shards\",\n    howTitle: \"HOW TO PLAY\",\n    howItems: [\n      \"Press <strong>SPIN</strong> (or <code>Space</code>) to roll 9 symbols from your bag onto the 3\u00d73 Spire Reel.\",\n      \"Adjacent symbols trigger <strong>Synergies</strong> (Sword + Shield, Poison + Fang, \u00d72/\u00d73 Amplifiers, Core Row/Col).\",\n      \"After each spin, visit the <strong>Turn Shop</strong> to draft a new symbol, reroll choices, or trim weak tiles.\",\n      \"Clear all 10 floors including <strong>F5 Iron Warden</strong> &amp; <strong>F10 Spire Sovereign</strong> to earn Lab Shards!\"\n    ],\n    gotIt: \"GOT IT\",\n    spin: \"SPIN (SPACE)\",\n    spinning: \"SPINNING...\",\n    bagBtn: \"BAG\",\n    shopTitle: \"TURN SHOP\",\n    shopSub: \"Draft 1 symbol into your reel bag or refine your deck\",\n    reroll: \"REROLL\",\n    freeReroll: \"FREE REROLL\",\n    removeSym: \"REMOVE\",\n    shopAdBoost: \"AD: +15G & REROLL\",\n    nextSpin: \"NEXT SPIN (+2G)\",\n    removeTitle: \"REMOVE SYMBOL\",\n    removeSub: \"Click a symbol to permanently remove it from your bag (min 5 symbols).\",\n    bagTitle: \"SYMBOL BAG\",\n    bagSub: \"All symbols currently in your reel deck (9 drawn per spin)\",\n    relicTitle: \"CHOOSE A RELIC\",\n    relicSub: \"Floor cleared! Claim a permanent passive relic for this run.\",\n    labTitle: \"SPIRE LAB\",\n    labSub: \"Spend Shards for permanent upgrades across all runs\",\n    labAdShards: \"AD: +25 SHARDS\",\n    back: \"BACK\",\n    maxed: \"MAXED\",\n    upgrade: \"UPGRADE\",\n    pauseTitle: \"PAUSED\",\n    volume: \"Volume\",\n    muteOn: \"MUTE: ON\",\n    muteOff: \"MUTE: OFF\",\n    resume: \"RESUME\",\n    newRun: \"NEW RUN\",\n    titleMenu: \"TITLE MENU\",\n    victoryBadge: \"SPIRE CONQUERED\",\n    victoryTitle: \"VICTORY!\",\n    victorySub: \"You defeated the Spire Sovereign! Continue into Endless Spire or start a fresh run.\",\n    defeatBadge: \"RUN ENDED\",\n    defeatTitle: \"DEFEATED\",\n    defeatSub: \"Your climb ended, but your Shards remain for the Permanent Lab.\",\n    endlessBtn: \"ENDLESS F11+\",\n    playAgain: \"PLAY AGAIN\",\n    adRevive: \"AD: REVIVE (+30 HP)\",\n    adWait: \"REWARDED AD...\",\n    adSub: \"Audio muted & controls locked while sponsor plays.\",\n    rarity: {\n      common: \"COMMON\",\n      uncommon: \"UNCOMMON\",\n      rare: \"RARE\",\n      legendary: \"LEGENDARY\"\n    },\n    intentAtk: \"ATK\",\n    intentDef: \"BLK\",\n    intentPsn: \"PSN\",\n    enemyTitle: \"ENEMY\",\n    yourTurn: \"YOUR TURN\",\n    synergies: \"SYN\",\n    floorCleared: \"FLOOR CLEARED!\",\n    metricFloor: \"Floor Reached\",\n    metricDmg: \"Total Damage\",\n    metricSyn: \"Synergies Fired\",\n    metricShards: \"Shards Earned\",\n    tapHint: \"Hover or tap any reel tile for synergy details\"\n  },\n  ja: {\n    titleBadge: \"\u30b9\u30ed\u30c3\u30c8\u00d7\u30b7\u30ca\u30b8\u30fc \u30ed\u30fc\u30b0\u30e9\u30a4\u30c8\",\n    titleSub: \"3\u00d73\u306e\u30ea\u30fc\u30eb\u30c7\u30c3\u30ad\u3092\u69cb\u7bc9\u3057\u3001\u96a3\u63a5\u30b7\u30f3\u30dc\u30eb\u9023\u9396\u306710\u968e\u5c64\u306e\u5c16\u5854\u30dc\u30b9\u3092\u6483\u7834\u3057\u3088\u3046\uff01\",\n    playBtn: \"\u5c16\u5854\u3078\u6311\u3080\",\n    labBtn: \"\u6052\u4e45\u30e9\u30dc\",\n    howBtn: \"\u904a\u3073\u65b9\",\n    bestFloor: \"\u6700\u9ad8\u5230\u9054\",\n    victories: \"\u5236\u8987\u56de\u6570\",\n    shards: \"\u30b7\u30e3\u30fc\u30c9\",\n    howTitle: \"\u904a\u3073\u65b9\",\n    howItems: [\n      \"<strong>SPIN</strong>\uff08\u307e\u305f\u306f <code>Space</code>\uff09\u3067\u30d0\u30c3\u30b0\u304b\u30899\u500b\u306e\u30b7\u30f3\u30dc\u30eb\u30923\u00d73\u30ea\u30fc\u30eb\u306b\u62bd\u9078\u3057\u307e\u3059\u3002\",\n      \"\u96a3\u308a\u5408\u3046\u30b7\u30f3\u30dc\u30eb\u540c\u58eb\u3067<strong>\u30b7\u30ca\u30b8\u30fc</strong>\u304c\u767a\u52d5\uff01\uff08\u5263\uff0b\u76fe\u3001\u6bd2\u74f6\uff0b\u6bd2\u7259\u30012\u500d/3\u500d\u5897\u5e45\u5668\u306a\u3069\uff09\",\n      \"\u6bce\u30bf\u30fc\u30f3\u5f8c\u306e<strong>\u30bf\u30fc\u30f3\u30b7\u30e7\u30c3\u30d7</strong>\u3067\u65b0\u30b7\u30f3\u30dc\u30eb\u8ffd\u52a0\u30fb\u30ea\u30ed\u30fc\u30eb\u30fb\u4e0d\u8981\u30b7\u30f3\u30dc\u30eb\u524a\u9664\u304c\u53ef\u80fd\u3002\",\n      \"5\u968e\u4e2d\u30dc\u30b9\u30fb10\u968e\u6700\u7d42\u30dc\u30b9\u3092\u5012\u3057\u3066<strong>\u6052\u4e45\u30e9\u30dc</strong>\u7528\u306e\u30b7\u30e3\u30fc\u30c9\u3092\u96c6\u3081\u307e\u3057\u3087\u3046\uff01\"\n    ],\n    gotIt: \"\u9589\u3058\u308b\",\n    spin: \"SPIN (SPACE)\",\n    spinning: \"\u56de\u8ee2\u4e2d...\",\n    bagBtn: \"\u30d0\u30c3\u30b0\",\n    shopTitle: \"\u30bf\u30fc\u30f3\u30b7\u30e7\u30c3\u30d7\",\n    shopSub: \"\u65b0\u3057\u3044\u30b7\u30f3\u30dc\u30eb\u3092\u8ffd\u52a0\u3059\u308b\u304b\u3001\u30c7\u30c3\u30ad\u3092\u5727\u7e2e\u3057\u3066\u30b7\u30ca\u30b8\u30fc\u7387UP\",\n    reroll: \"\u30ea\u30ed\u30fc\u30eb\",\n    freeReroll: \"\u7121\u6599\u30ea\u30ed\u30fc\u30eb\",\n    removeSym: \"\u524a\u9664\",\n    shopAdBoost: \"\u5e83\u544a: +15G\uff06\u30ea\u30ed\u30fc\u30eb\",\n    nextSpin: \"\u6b21\u306e\u30b9\u30d4\u30f3 (+2G)\",\n    removeTitle: \"\u30b7\u30f3\u30dc\u30eb\u524a\u9664\",\n    removeSub: \"\u30d0\u30c3\u30b0\u304b\u3089\u6c38\u4e45\u306b\u524a\u9664\u3059\u308b\u30b7\u30f3\u30dc\u30eb\u3092\u9078\u629e\uff08\u6700\u4f4e5\u500b\u6b8b\u3059\u5fc5\u8981\u304c\u3042\u308a\u307e\u3059\uff09\u3002\",\n    bagTitle: \"\u30b7\u30f3\u30dc\u30eb\u30d0\u30c3\u30b0\",\n    bagSub: \"\u73fe\u5728\u306e\u30c7\u30c3\u30ad\u69cb\u6210\uff08\u6bce\u30b9\u30d4\u30f39\u500b\u3092\u62bd\u9078\u914d\u7f6e\uff09\",\n    relicTitle: \"\u30ec\u30ea\u30c3\u30af\u9078\u629e\",\n    relicSub: \"\u968e\u5c64\u7a81\u7834\uff01\u5192\u967a\u4e2d\u305a\u3063\u3068\u52b9\u304f\u30ec\u30ea\u30c3\u30af\u30921\u3064\u9078\u629e\u3057\u3066\u304f\u3060\u3055\u3044\u3002\",\n    labTitle: \"\u5c16\u5854\u30e9\u30dc\uff08\u6052\u4e45\u5f37\u5316\uff09\",\n    labSub: \"\u30b7\u30e3\u30fc\u30c9\u3092\u4f7f\u3063\u3066\u5168\u5192\u967a\u306b\u5f15\u304d\u7d99\u304c\u308c\u308b\u6c38\u7d9a\u5f37\u5316\u3092\u89e3\u653e\",\n    labAdShards: \"\u5e83\u544a: +25\u30b7\u30e3\u30fc\u30c9\",\n    back: \"\u623b\u308b\",\n    maxed: \"\u6700\u5927\",\n    upgrade: \"\u5f37\u5316\",\n    pauseTitle: \"\u4e00\u6642\u505c\u6b62\",\n    volume: \"\u97f3\u91cf\",\n    muteOn: \"\u30df\u30e5\u30fc\u30c8: ON\",\n    muteOff: \"\u30df\u30e5\u30fc\u30c8: OFF\",\n    resume: \"\u518d\u958b\u3059\u308b\",\n    newRun: \"\u6700\u521d\u304b\u3089\",\n    titleMenu: \"\u30bf\u30a4\u30c8\u30eb\u3078\",\n    victoryBadge: \"\u5c16\u5854\u5236\u8987\",\n    victoryTitle: \"\u5b8c\u5168\u52dd\u5229\uff01\",\n    victorySub: \"\u5c16\u5854\u306e\u8987\u738b\u3092\u6483\u7834\u3057\u307e\u3057\u305f\uff01\u30a8\u30f3\u30c9\u30ec\u30b911\u968e+\u3078\u9032\u3080\u304b\u3001\u518d\u6311\u6226\u3067\u304d\u307e\u3059\u3002\",\n    defeatBadge: \"\u5192\u967a\u7d42\u4e86\",\n    defeatTitle: \"\u6557\u5317\u2026\",\n    defeatSub: \"\u3053\u3053\u3067\u529b\u5c3d\u304d\u307e\u3057\u305f\u304c\u3001\u7372\u5f97\u3057\u305f\u30b7\u30e3\u30fc\u30c9\u306f\u6052\u4e45\u30e9\u30dc\u3078\u6301\u3061\u5e30\u308c\u307e\u3059\u3002\",\n    endlessBtn: \"\u30a8\u30f3\u30c9\u30ec\u30b9 F11+\",\n    playAgain: \"\u3082\u3046\u4e00\u5ea6\u6311\u3080\",\n    adRevive: \"\u5e83\u544a: \u5fa9\u6d3b (+30 HP)\",\n    adWait: \"\u5e83\u544a\u518d\u751f\u4e2d...\",\n    adSub: \"\u518d\u751f\u4e2d\u306f\u97f3\u58f0\u30df\u30e5\u30fc\u30c8\u30fb\u64cd\u4f5c\u30ed\u30c3\u30af\u4e2d\u3002\",\n    rarity: {\n      common: \"\u30b3\u30e2\u30f3\",\n      uncommon: \"\u30a2\u30f3\u30b3\u30e2\u30f3\",\n      rare: \"\u30ec\u30a2\",\n      legendary: \"\u30ec\u30b8\u30a7\u30f3\u30c0\u30ea\u30fc\"\n    },\n    intentAtk: \"\u653b\u6483\",\n    intentDef: \"\u76fe\",\n    intentPsn: \"\u6bd2\",\n    enemyTitle: \"\u51fa\u73fe\u4e2d\u306e\u6575\",\n    yourTurn: \"\u884c\u52d5\u5f85\u6a5f\",\n    synergies: \"\u9023\u9396\",\n    floorCleared: \"\u968e\u5c64\u30af\u30ea\u30a2\uff01\",\n    metricFloor: \"\u5230\u9054\u968e\u5c64\",\n    metricDmg: \"\u7dcf\u30c0\u30e1\u30fc\u30b8\",\n    metricSyn: \"\u767a\u52d5\u30b7\u30ca\u30b8\u30fc\",\n    metricShards: \"\u7372\u5f97\u30b7\u30e3\u30fc\u30c9\",\n    tapHint: \"\u30ea\u30fc\u30eb\u306e\u30de\u30b9\u306b\u30ab\u30fc\u30bd\u30eb/\u30bf\u30c3\u30d7\u3067\u8a73\u7d30\u8868\u793a\"\n  }\n};\n\nexport function detectDefaultLang() {\n  const nav = (navigator.language || \"en\").toLowerCase();\n  return nav.startsWith(\"ja\") ? \"ja\" : \"en\";\n}\n"],["src/storage.js","// 3-Tier Resilient Storage: localStorage -> sessionStorage -> memoryStore + CrazyGames SDK.data sync\n\nconst STORAGE_KEY = \"spin_spire_save_v1\";\n\nexport const DEFAULT_SAVE = {\n  version: 1,\n  lang: null,\n  volume: 0.7,\n  muted: false,\n  shards: 0,\n  bestFloor: 1,\n  victories: 0,\n  totalRuns: 0,\n  labRanks: {\n    vitalCore: 0,\n    gildedPouch: 0,\n    arcaneForge: 0,\n    masterBag: 0,\n    relicVault: 0\n  }\n};\n\nexport class StorageManager {\n  constructor() {\n    this.memoryStore = {};\n    this.activeTier = \"memory\";\n    this.sdkDataApi = null;\n    this.detectTier();\n  }\n\n  detectTier() {\n    const probeKey = \"__spin_spire_probe__\";\n    try {\n      window.localStorage.setItem(probeKey, \"1\");\n      window.localStorage.removeItem(probeKey);\n      this.activeTier = \"localStorage\";\n      return this.activeTier;\n    } catch {\n      // localStorage blocked\n    }\n    try {\n      window.sessionStorage.setItem(probeKey, \"1\");\n      window.sessionStorage.removeItem(probeKey);\n      this.activeTier = \"sessionStorage\";\n      return this.activeTier;\n    } catch {\n      // sessionStorage blocked\n    }\n    this.activeTier = \"memory\";\n    return this.activeTier;\n  }\n\n  setSdkDataApi(dataApi) {\n    this.sdkDataApi = dataApi || null;\n  }\n\n  syncSaveData(key, value) {\n    if (this.sdkDataApi && typeof this.sdkDataApi.setItem === \"function\") {\n      try {\n        this.sdkDataApi.setItem(key, value);\n        return true;\n      } catch {\n        // ignore SDK data error\n      }\n    }\n    return false;\n  }\n\n  readRaw(key = STORAGE_KEY) {\n    try {\n      const v = window.localStorage.getItem(key);\n      if (v !== null) {\n        this.activeTier = \"localStorage\";\n        return v;\n      }\n    } catch {\n      // ignore\n    }\n\n    try {\n      const v = window.sessionStorage.getItem(key);\n      if (v !== null) {\n        if (this.activeTier === \"memory\") this.activeTier = \"sessionStorage\";\n        return v;\n      }\n    } catch {\n      // ignore\n    }\n\n    if (Object.prototype.hasOwnProperty.call(this.memoryStore, key)) {\n      return this.memoryStore[key];\n    }\n    return null;\n  }\n\n  writeRaw(key, value) {\n    this.memoryStore[key] = value;\n    let wrote = \"memory\";\n\n    try {\n      window.localStorage.setItem(key, value);\n      wrote = \"localStorage\";\n    } catch {\n      try {\n        window.sessionStorage.setItem(key, value);\n        wrote = \"sessionStorage\";\n      } catch {\n        // fallback stays on memoryStore\n      }\n    }\n\n    if (wrote === \"localStorage\") {\n      try {\n        window.sessionStorage.setItem(key, value);\n      } catch {\n        // ignore secondary sync error\n      }\n    }\n\n    this.activeTier = wrote;\n    this.syncSaveData(key, value);\n    return wrote;\n  }\n\n  load() {\n    let raw = this.readRaw(STORAGE_KEY);\n    if (!raw && this.sdkDataApi && typeof this.sdkDataApi.getItem === \"function\") {\n      try {\n        const sdkRaw = this.sdkDataApi.getItem(STORAGE_KEY);\n        if (typeof sdkRaw === \"string\" && sdkRaw.length > 0) {\n          raw = sdkRaw;\n        }\n      } catch {\n        // ignore\n      }\n    }\n\n    const base = structuredClone(DEFAULT_SAVE);\n    if (!raw) return base;\n\n    try {\n      const parsed = JSON.parse(raw);\n      return {\n        ...base,\n        ...parsed,\n        labRanks: {\n          ...base.labRanks,\n          ...(parsed.labRanks || {})\n        }\n      };\n    } catch {\n      return base;\n    }\n  }\n\n  save(data) {\n    const payload = JSON.stringify(data);\n    return this.writeRaw(STORAGE_KEY, payload);\n  }\n}\n"],["src/sdk.js","// CrazyGames SDK v3 Bridge\n// Implements 6/6 hooks (loadingStart, loadingStop, gameplayStart, gameplayStop, happytime, requestAd)\n// plus addSettingsChangeListener (muteAudio) and independent 1100ms throttles.\n\nconst THROTTLE_MS = 1100;\n\nexport class CrazyGamesBridge {\n  constructor() {\n    this.sdk = null;\n    this.initialized = false;\n    this.loadingStarted = false;\n    this.loadingStopped = false;\n    this.isGameplayActive = false;\n    this.lastGameplayStartTs = -Infinity;\n    this.lastGameplayStopTs = -Infinity;\n    this.lastHappytimeTs = -Infinity;\n    this.settingsMuteAudio = false;\n    this._onMuteChange = null;\n    this._settingsListenerAttached = false;\n\n    this.counts = {\n      loadingStart: 0,\n      loadingStop: 0,\n      gameplayStart: 0,\n      gameplayStop: 0,\n      gameplayStartThrottled: 0,\n      gameplayStopThrottled: 0,\n      happytime: 0,\n      adRequests: 0,\n      settingsChanges: 0\n    };\n  }\n\n  setMuteChangeCallback(cb) {\n    this._onMuteChange = typeof cb === \"function\" ? cb : null;\n  }\n\n  async init(storageManager) {\n    try {\n      const cg = window.CrazyGames && window.CrazyGames.SDK;\n      if (cg) {\n        if (typeof cg.init === \"function\") {\n          await cg.init();\n        }\n        this.sdk = cg;\n        this.initialized = true;\n        if (storageManager && cg.data) {\n          storageManager.setSdkDataApi(cg.data);\n        }\n        this._attachSettingsListener();\n      }\n    } catch {\n      this.sdk = null;\n      this.initialized = false;\n    }\n    return this.initialized;\n  }\n\n  _getGameApi() {\n    return (\n      (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) ||\n      (this.sdk && this.sdk.game) ||\n      null\n    );\n  }\n\n  _getAdApi() {\n    return (\n      (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.ad) ||\n      (this.sdk && this.sdk.ad) ||\n      null\n    );\n  }\n\n  _attachSettingsListener() {\n    if (this._settingsListenerAttached) return;\n    const game = this._getGameApi();\n    if (!game) return;\n    try {\n      if (game.settings && typeof game.settings.muteAudio === \"boolean\") {\n        this.settingsMuteAudio = game.settings.muteAudio;\n        if (this._onMuteChange) this._onMuteChange(this.settingsMuteAudio);\n      }\n      if (typeof game.addSettingsChangeListener === \"function\") {\n        this._settingsListenerAttached = true;\n        game.addSettingsChangeListener((newSettings) => {\n          this.counts.settingsChanges += 1;\n          if (newSettings && typeof newSettings.muteAudio === \"boolean\") {\n            this.settingsMuteAudio = newSettings.muteAudio;\n            if (this._onMuteChange) this._onMuteChange(this.settingsMuteAudio);\n          }\n        });\n      }\n    } catch {\n      // ignore outside CrazyGames runtime\n    }\n  }\n\n  loadingStart() {\n    if (this.loadingStarted) return false;\n    this.loadingStarted = true;\n    this.counts.loadingStart += 1;\n    const game = this._getGameApi();\n    if (game && typeof game.loadingStart === \"function\") {\n      try {\n        game.loadingStart();\n      } catch {\n        // ignore\n      }\n    }\n    return true;\n  }\n\n  loadingStop() {\n    if (this.loadingStopped) return false;\n    this.loadingStopped = true;\n    this.counts.loadingStop += 1;\n    const game = this._getGameApi();\n    if (game && typeof game.loadingStop === \"function\") {\n      try {\n        game.loadingStop();\n      } catch {\n        // ignore\n      }\n    }\n    return true;\n  }\n\n  gameplayStart(now = performance.now()) {\n    if (this.isGameplayActive) {\n      this.counts.gameplayStartThrottled += 1;\n      return false;\n    }\n    if (now - this.lastGameplayStartTs < THROTTLE_MS) {\n      this.counts.gameplayStartThrottled += 1;\n      return false;\n    }\n    this.lastGameplayStartTs = now;\n    this.isGameplayActive = true;\n    this.counts.gameplayStart += 1;\n\n    const game = this._getGameApi();\n    if (game && typeof game.gameplayStart === \"function\") {\n      try {\n        game.gameplayStart();\n      } catch {\n        // ignore\n      }\n    }\n    return true;\n  }\n\n  gameplayStop(now = performance.now()) {\n    if (!this.isGameplayActive) {\n      this.counts.gameplayStopThrottled += 1;\n      return false;\n    }\n    if (now - this.lastGameplayStopTs < THROTTLE_MS) {\n      this.counts.gameplayStopThrottled += 1;\n      return false;\n    }\n    this.lastGameplayStopTs = now;\n    this.isGameplayActive = false;\n    this.counts.gameplayStop += 1;\n\n    const game = this._getGameApi();\n    if (game && typeof game.gameplayStop === \"function\") {\n      try {\n        game.gameplayStop();\n      } catch {\n        // ignore\n      }\n    }\n    return true;\n  }\n\n  happytime(now = performance.now()) {\n    if (now - this.lastHappytimeTs < 2000) return false;\n    this.lastHappytimeTs = now;\n    this.counts.happytime += 1;\n\n    const game = this._getGameApi();\n    if (game && typeof game.happytime === \"function\") {\n      try {\n        game.happytime();\n      } catch {\n        // ignore\n      }\n    }\n    return true;\n  }\n\n  requestRewardedAd({ onStart, onFinish, onError }) {\n    this.counts.adRequests += 1;\n    const ad = this._getAdApi();\n    if (!ad || typeof ad.requestAd !== \"function\") {\n      if (typeof onError === \"function\") onError(\"unavailable\");\n      return false;\n    }\n\n    let settled = false;\n    const finishOnce = (ok, err) => {\n      if (settled) return;\n      settled = true;\n      if (ok) {\n        if (typeof onFinish === \"function\") onFinish();\n      } else {\n        if (typeof onError === \"function\") onError(err);\n      }\n    };\n\n    try {\n      ad.requestAd(\"rewarded\", {\n        adStarted: () => {\n          if (typeof onStart === \"function\") onStart();\n        },\n        adFinished: () => {\n          finishOnce(true);\n        },\n        adError: (err) => {\n          finishOnce(false, err);\n        }\n      });\n      return true;\n    } catch (err) {\n      finishOnce(false, err);\n      return false;\n    }\n  }\n}\n"],["src/audio.js","// WebAudio Procedural SFX Synthesizer with Full Mute / SDK Mute / Ad Mute Support\n\nexport class AudioEngine {\n  constructor() {\n    this.ctx = null;\n    this.volume = 0.7;\n    this.userMuted = false;\n    this.sdkMuted = false;\n    this.adMuted = false;\n  }\n\n  _ensureCtx() {\n    if (this.getEffectiveVolume() <= 0) return null;\n    if (!this.ctx) {\n      const AC = window.AudioContext || window.webkitAudioContext;\n      if (!AC) return null;\n      try {\n        this.ctx = new AC();\n      } catch {\n        return null;\n      }\n    }\n    if (this.ctx && this.ctx.state === \"suspended\") {\n      this.ctx.resume().catch(() => {});\n    }\n    return this.ctx;\n  }\n\n  getEffectiveVolume() {\n    if (this.userMuted || this.sdkMuted || this.adMuted) return 0;\n    return Math.max(0, Math.min(1, this.volume));\n  }\n\n  setVolume(v) {\n    this.volume = Math.max(0, Math.min(1, Number(v) || 0));\n  }\n\n  setUserMuted(flag) {\n    this.userMuted = Boolean(flag);\n  }\n\n  setSdkMuted(flag) {\n    this.sdkMuted = Boolean(flag);\n  }\n\n  setAdMuted(flag) {\n    this.adMuted = Boolean(flag);\n  }\n\n  _tone(freq, dur, type = \"sine\", gainVal = 0.16, freqEnd = null, delay = 0) {\n    const vol = this.getEffectiveVolume();\n    if (vol <= 0) return;\n    const ctx = this._ensureCtx();\n    if (!ctx) return;\n\n    const now = ctx.currentTime + delay;\n    const osc = ctx.createOscillator();\n    const gain = ctx.createGain();\n    osc.type = type;\n    osc.frequency.setValueAtTime(freq, now);\n    if (freqEnd !== null) {\n      osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);\n    }\n    const peak = Math.max(0.001, gainVal * vol);\n    gain.gain.setValueAtTime(0.001, now);\n    gain.gain.linearRampToValueAtTime(peak, now + 0.01);\n    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);\n\n    osc.connect(gain);\n    gain.connect(ctx.destination);\n    osc.start(now);\n    osc.stop(now + dur + 0.02);\n  }\n\n  playSpinStart() {\n    this._tone(220, 0.08, \"triangle\", 0.14, 440, 0);\n    this._tone(330, 0.08, \"triangle\", 0.12, 560, 0.05);\n  }\n\n  playReelTick() {\n    this._tone(420, 0.025, \"square\", 0.045, 360, 0);\n  }\n\n  playReelLock(colIdx) {\n    const freqs = [180, 220, 270];\n    this._tone(freqs[colIdx % 3], 0.09, \"triangle\", 0.18, 95, 0);\n  }\n\n  playSynergy(count = 1) {\n    const base = 523.25;\n    const steps = Math.min(4, Math.max(1, count));\n    for (let i = 0; i < steps; i++) {\n      this._tone(base * Math.pow(1.18, i), 0.14, \"sine\", 0.14, null, i * 0.045);\n    }\n  }\n\n  playAttack() {\n    this._tone(280, 0.11, \"sawtooth\", 0.16, 90, 0);\n  }\n\n  playLightning() {\n    this._tone(920, 0.12, \"sawtooth\", 0.13, 210, 0);\n    this._tone(1280, 0.08, \"square\", 0.08, 440, 0.03);\n  }\n\n  playShield() {\n    this._tone(340, 0.12, \"triangle\", 0.15, 510, 0);\n  }\n\n  playCoin() {\n    this._tone(987, 0.06, \"sine\", 0.12, null, 0);\n    this._tone(1318, 0.11, \"sine\", 0.13, null, 0.05);\n  }\n\n  playEnemyHit() {\n    this._tone(130, 0.16, \"sawtooth\", 0.18, 52, 0);\n  }\n\n  playBuy() {\n    this._tone(587, 0.07, \"triangle\", 0.14, null, 0);\n    this._tone(880, 0.12, \"triangle\", 0.14, null, 0.06);\n  }\n\n  playVictory() {\n    const notes = [523.25, 659.25, 783.99, 1046.5];\n    notes.forEach((n, idx) => {\n      this._tone(n, 0.22, \"triangle\", 0.16, null, idx * 0.08);\n    });\n  }\n\n  playDefeat() {\n    const notes = [330, 277, 220, 165];\n    notes.forEach((n, idx) => {\n      this._tone(n, 0.24, \"sawtooth\", 0.13, null, idx * 0.11);\n    });\n  }\n}\n"],["src/engine.js","// Spin Spire Canvas Engine: 3x3 Slot Reel Physics, 24-Symbol Synergy Evaluator, Vector Enemies & VFX\n\nimport { SYMBOL_MAP, RARITY_COLORS } from \"./data.js\";\n\nexport const LANDSCAPE_LAYOUT = {\n  portrait: false,\n  w: 960,\n  h: 580,\n  enemyBox: { x: 24, y: 24, w: 320, h: 532 },\n  reelBox: { x: 364, y: 24, w: 572, h: 532 },\n  gridOx: 392,\n  gridOy: 76,\n  cellW: 164,\n  cellH: 144,\n  cellGap: 12\n};\n\nexport const PORTRAIT_LAYOUT = {\n  portrait: true,\n  w: 540,\n  h: 860,\n  enemyBox: { x: 18, y: 16, w: 504, h: 224 },\n  reelBox: { x: 18, y: 254, w: 504, h: 588 },\n  gridOx: 34,\n  gridOy: 304,\n  cellW: 150,\n  cellH: 166,\n  cellGap: 11\n};\n\nfunction getAdjacent8(idx) {\n  const r = Math.floor(idx / 3);\n  const c = idx % 3;\n  const out = [];\n  for (let dr = -1; dr <= 1; dr++) {\n    for (let dc = -1; dc <= 1; dc++) {\n      if (dr === 0 && dc === 0) continue;\n      const nr = r + dr;\n      const nc = c + dc;\n      if (nr >= 0 && nr < 3 && nc >= 0 && nc < 3) {\n        out.push(nr * 3 + nc);\n      }\n    }\n  }\n  return out;\n}\n\nfunction getAdjacent4(idx) {\n  const r = Math.floor(idx / 3);\n  const c = idx % 3;\n  const out = [];\n  if (r > 0) out.push((r - 1) * 3 + c);\n  if (r < 2) out.push((r + 1) * 3 + c);\n  if (c > 0) out.push(r * 3 + (c - 1));\n  if (c < 2) out.push(r * 3 + (c + 1));\n  return out;\n}\n\nexport function evaluateBoard(cells, ctx) {\n  // cells: array of 9 { uid, id, usesLeft } | null\n  const perCell = cells.map((cell) => ({\n    atk: 0,\n    block: 0,\n    lightning: 0,\n    gold: 0,\n    poison: 0,\n    heal: 0,\n    selfDmg: 0,\n    chill: false,\n    mult: 1,\n    rerollPulse: false,\n    synergyCount: 0\n  }));\n  const links = [];\n\n  const hasRelic = (rid) => ctx.relics.includes(rid);\n\n  // Count global symbols for global synergies\n  let totalCoins = 0;\n  let totalGears = 0;\n  let totalSparks = 0;\n  let totalMagnets = 0;\n  for (const c of cells) {\n    if (!c) continue;\n    if (c.id === \"coin\") totalCoins++;\n    if (c.id === \"gear\") totalGears++;\n    if (c.id === \"spark\") totalSparks++;\n    if (c.id === \"magnet\") totalMagnets++;\n  }\n\n  // Pass 1: Base values + direct neighbor synergies\n  for (let i = 0; i < 9; i++) {\n    const cell = cells[i];\n    if (!cell) continue;\n    const out = perCell[i];\n    const row = Math.floor(i / 3);\n    const col = i % 3;\n    const adj8 = getAdjacent8(i);\n    const adj4 = getAdjacent4(i);\n\n    switch (cell.id) {\n      case \"sword\": {\n        out.atk = 5 + (hasRelic(\"whetstone\") ? 2 : 0);\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"shield\" || nc.id === \"knight\")) {\n            out.atk += 3;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#f87171\" });\n          }\n        }\n        break;\n      }\n      case \"dagger\": {\n        out.atk = 6 + (hasRelic(\"whetstone\") ? 2 : 0);\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"poison\" || nc.id === \"dagger\")) {\n            out.atk += 2;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#fb7185\" });\n          }\n        }\n        break;\n      }\n      case \"shield\": {\n        out.block = 6;\n        let boosted = false;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"sword\" || nc.id === \"bastion\")) {\n            if (!boosted) {\n              out.block += 4;\n              boosted = true;\n            }\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#60a5fa\" });\n          }\n        }\n        break;\n      }\n      case \"coin\": {\n        out.gold = 4;\n        let crownMult = false;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (!nc) continue;\n          if (nc.id === \"coin\" || nc.id === \"crown\") {\n            out.gold += 3;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#fbbf24\" });\n          }\n          if (nc.id === \"crown\") crownMult = true;\n          if (nc.id === \"torch\") {\n            out.gold += 2;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#fb923c\" });\n          }\n        }\n        if (crownMult) out.gold *= 2;\n        break;\n      }\n      case \"poison\": {\n        out.poison = 3;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"fang\" || nc.id === \"alchemist\")) {\n            out.poison += 2;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#4ade80\" });\n          }\n        }\n        break;\n      }\n      case \"spark\": {\n        out.lightning = 4;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"spark\" || nc.id === \"storm\")) {\n            out.lightning += 3;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#38bdf8\" });\n          }\n        }\n        break;\n      }\n      case \"herb\": {\n        out.heal = 3;\n        out.block = 2;\n        let boosted = false;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"alchemist\" || nc.id === \"phoenix\")) {\n            if (!boosted) {\n              out.heal += 3;\n              boosted = true;\n            }\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#34d399\" });\n          }\n        }\n        break;\n      }\n      case \"torch\": {\n        out.atk = 4;\n        break;\n      }\n      case \"golem\": {\n        out.block = 5;\n        out.atk = 4 + (row === 2 ? 4 : 0);\n        if (row === 2) out.synergyCount++;\n        break;\n      }\n      case \"fang\": {\n        out.atk = 4;\n        out.poison = 2;\n        let burst = false;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && nc.id === \"poison\") {\n            if (!burst) {\n              out.atk += Math.max(3, Math.ceil((ctx.enemyPoison + 3) * 0.6));\n              burst = true;\n            }\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#22c55e\" });\n          }\n        }\n        break;\n      }\n      case \"storm\": {\n        out.lightning = 6 + (totalSparks + totalMagnets) * 4;\n        if (totalSparks + totalMagnets > 0) out.synergyCount++;\n        break;\n      }\n      case \"mult2\":\n      case \"mult3\": {\n        let baseMult = cell.id === \"mult3\" ? 3 : 2;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && nc.id === \"gear\") {\n            baseMult += 1;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#e879f9\" });\n          }\n        }\n        for (const n of adj4) {\n          const nc = cells[n];\n          if (nc && nc.id !== \"mult2\" && nc.id !== \"mult3\") {\n            perCell[n].mult = Math.max(perCell[n].mult, baseMult);\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#e879f9\" });\n          }\n        }\n        break;\n      }\n      case \"bomb\": {\n        out.atk = 13;\n        let ignited = false;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && nc.id === \"torch\") {\n            if (!ignited) {\n              out.atk += 6;\n              ignited = true;\n            }\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#f97316\" });\n          }\n        }\n        break;\n      }\n      case \"alchemist\": {\n        out.poison = 2;\n        out.heal = 2;\n        out.gold = 3;\n        let doubled = false;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"poison\" || nc.id === \"herb\")) {\n            if (!doubled) {\n              out.poison *= 2;\n              out.heal *= 2;\n              out.gold *= 2;\n              doubled = true;\n            }\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#a78bfa\" });\n          }\n        }\n        break;\n      }\n      case \"knight\": {\n        out.atk = 7;\n        out.block = 4;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"sword\" || nc.id === \"shield\")) {\n            out.atk += 4;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#38bdf8\" });\n          }\n        }\n        break;\n      }\n      case \"magnet\": {\n        const count = totalCoins + totalGears;\n        out.lightning = 2 + count * 3;\n        out.gold = 2 + count * 3;\n        if (count > 0) out.synergyCount++;\n        break;\n      }\n      case \"gear\": {\n        out.atk = 4;\n        out.block = 4;\n        out.rerollPulse = true;\n        break;\n      }\n      case \"crown\": {\n        out.gold = 8;\n        out.atk = 5;\n        break;\n      }\n      case \"bastion\": {\n        out.block = 12;\n        break;\n      }\n      case \"ruby\": {\n        out.atk = 11;\n        out.selfDmg = 2;\n        if (ctx.playerHp < ctx.playerMaxHp * 0.6) {\n          out.atk += 8;\n          out.synergyCount++;\n        }\n        break;\n      }\n      case \"frost\": {\n        out.block = 6;\n        out.chill = true;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"shield\" || nc.id === \"core\")) {\n            out.block += 4;\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#67e8f9\" });\n          }\n        }\n        break;\n      }\n      case \"phoenix\": {\n        out.atk = 10;\n        out.heal = 6;\n        let blazed = false;\n        for (const n of adj8) {\n          const nc = cells[n];\n          if (nc && (nc.id === \"torch\" || nc.id === \"ruby\")) {\n            if (!blazed) {\n              out.atk += 12;\n              blazed = true;\n            }\n            out.synergyCount++;\n            links.push({ a: i, b: n, color: \"#fb923c\" });\n          }\n        }\n        break;\n      }\n      case \"core\": {\n        out.atk = 8;\n        out.block = 8;\n        out.lightning = 6;\n        out.gold = 6;\n        for (let j = 0; j < 9; j++) {\n          if (j === i || !cells[j]) continue;\n          const jr = Math.floor(j / 3);\n          const jc = j % 3;\n          if (jr === row || jc === col) {\n            perCell[j].mult = +(perCell[j].mult * 1.35).toFixed(2);\n            out.synergyCount++;\n            links.push({ a: i, b: j, color: \"#fde047\" });\n          }\n        }\n        break;\n      }\n      default:\n        break;\n    }\n  }\n\n  // Pass 2: Apply multipliers, Runic Compass relic (center slot index 4), and Arcane Forge Lab bonus\n  const forgeMult = 1 + (ctx.arcaneForgeRank || 0) * 0.1;\n  let totalAtk = 0;\n  let totalBlock = 0;\n  let totalLightning = hasRelic(\"teslaCoil\") ? 4 : 0;\n  let totalGold = hasRelic(\"goldenIdol\") ? 3 : 0;\n  let totalPoison = 0;\n  let totalHeal = 0;\n  let totalSelfDmg = 0;\n  let chilled = false;\n  let gearCount = 0;\n  let synergyCount = 0;\n\n  for (let i = 0; i < 9; i++) {\n    const o = perCell[i];\n    const centerMult = i === 4 && hasRelic(\"runicCompass\") ? 1.5 : 1.0;\n    const m = o.mult * centerMult;\n\n    o.atk = Math.round(o.atk * m * forgeMult);\n    o.block = Math.round(o.block * m * forgeMult);\n    o.lightning = Math.round(o.lightning * m * forgeMult);\n    o.gold = Math.round(o.gold * m);\n    o.poison = Math.round(o.poison * m);\n    o.heal = Math.round(o.heal * m);\n\n    totalAtk += o.atk;\n    totalBlock += o.block;\n    totalLightning += o.lightning;\n    totalGold += o.gold;\n    totalPoison += o.poison;\n    totalHeal += o.heal;\n    totalSelfDmg += o.selfDmg;\n    if (o.chill) chilled = true;\n    if (o.rerollPulse) gearCount++;\n    synergyCount += o.synergyCount;\n  }\n\n  // Bastion converts 35% of total Block into bonus ATK\n  for (let i = 0; i < 9; i++) {\n    if (cells[i] && cells[i].id === \"bastion\" && totalBlock > 0) {\n      const slam = Math.round(totalBlock * 0.35);\n      perCell[i].atk += slam;\n      totalAtk += slam;\n      synergyCount++;\n    }\n  }\n\n  // Deduplicate visual links\n  const seen = new Set();\n  const uniqueLinks = [];\n  for (const lk of links) {\n    const k = lk.a < lk.b ? `${lk.a}-${lk.b}` : `${lk.b}-${lk.a}`;\n    if (!seen.has(k)) {\n      seen.add(k);\n      uniqueLinks.push(lk);\n    }\n  }\n\n  return {\n    perCell,\n    links: uniqueLinks,\n    totalAtk,\n    totalBlock,\n    totalLightning,\n    totalGold,\n    totalPoison,\n    totalHeal,\n    totalSelfDmg,\n    chilled,\n    gearCount,\n    synergyCount\n  };\n}\n\nexport class SpireCanvasEngine {\n  constructor(canvas) {\n    this.canvas = canvas;\n    this.ctx = canvas.getContext(\"2d\");\n    this.time = 0;\n    this.spinProgress = 1; // 0..1 when spinning\n    this.spinning = false;\n    this.spinDuration = 0.88;\n    this.spinElapsed = 0;\n    this.colLocked = [true, true, true];\n    this.hoverCell = -1;\n    this.particles = [];\n    this.floaters = [];\n    this.enemyShake = 0;\n    this.playerShake = 0;\n    this.linkPulse = 0;\n    this.lastLinks = [];\n    this.lastPerCell = [];\n    this._onLockCol = null;\n    this._onSpinFinish = null;\n    this.layout = LANDSCAPE_LAYOUT;\n  }\n\n  _syncLayout() {\n    const isPortrait = window.innerHeight > window.innerWidth * 1.12;\n    const target = isPortrait ? PORTRAIT_LAYOUT : LANDSCAPE_LAYOUT;\n    if (this.layout !== target || this.canvas.width !== target.w || this.canvas.height !== target.h) {\n      this.layout = target;\n      this.canvas.width = target.w;\n      this.canvas.height = target.h;\n    }\n    return this.layout;\n  }\n\n  cellRect(idx) {\n    const L = this.layout;\n    const r = Math.floor(idx / 3);\n    const c = idx % 3;\n    return {\n      x: L.gridOx + c * (L.cellW + L.cellGap),\n      y: L.gridOy + r * (L.cellH + L.cellGap),\n      w: L.cellW,\n      h: L.cellH\n    };\n  }\n\n  cellAtPoint(clientX, clientY) {\n    const L = this._syncLayout();\n    const rect = this.canvas.getBoundingClientRect();\n    if (rect.width <= 0 || rect.height <= 0) return -1;\n    // Account for object-fit: contain letterboxing\n    const scale = Math.min(rect.width / L.w, rect.height / L.h);\n    const drawW = L.w * scale;\n    const drawH = L.h * scale;\n    const offX = rect.left + (rect.width - drawW) / 2;\n    const offY = rect.top + (rect.height - drawH) / 2;\n    const lx = (clientX - offX) / scale;\n    const ly = (clientY - offY) / scale;\n\n    for (let i = 0; i < 9; i++) {\n      const cr = this.cellRect(i);\n      if (lx >= cr.x && lx <= cr.x + cr.w && ly >= cr.y && ly <= cr.y + cr.h) {\n        return i;\n      }\n    }\n    return -1;\n  }\n\n  startSpinAnimation({ speedMult = 1, onLockCol, onFinish }) {\n    this.spinning = true;\n    this.spinElapsed = 0;\n    this.spinDuration = 0.88 / speedMult;\n    this.colLocked = [false, false, false];\n    this.lastLinks = [];\n    this.lastPerCell = [];\n    this._onLockCol = onLockCol;\n    this._onSpinFinish = onFinish;\n  }\n\n  spawnBurst(cx, cy, color, count = 14) {\n    for (let i = 0; i < count; i++) {\n      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;\n      const spd = 60 + Math.random() * 140;\n      this.particles.push({\n        x: cx,\n        y: cy,\n        vx: Math.cos(ang) * spd,\n        vy: Math.sin(ang) * spd,\n        life: 0.45 + Math.random() * 0.3,\n        maxLife: 0.75,\n        color,\n        size: 2.5 + Math.random() * 3.5\n      });\n    }\n  }\n\n  spawnFloater(x, y, text, color = \"#fde68a\") {\n    this.floaters.push({\n      x,\n      y,\n      text,\n      color,\n      life: 1.05,\n      maxLife: 1.05\n    });\n  }\n\n  triggerSynergyFX(evalResult) {\n    this.lastLinks = evalResult.links;\n    this.lastPerCell = evalResult.perCell;\n    this.linkPulse = 1.0;\n\n    for (const lk of evalResult.links) {\n      const ra = this.cellRect(lk.a);\n      const rb = this.cellRect(lk.b);\n      this.spawnBurst((ra.x + ra.w / 2 + rb.x + rb.w / 2) / 2, (ra.y + ra.h / 2 + rb.y + rb.h / 2) / 2, lk.color, 6);\n    }\n\n    const eb = this.layout.enemyBox;\n    if (evalResult.totalAtk + evalResult.totalLightning > 0) {\n      this.enemyShake = 0.28;\n      this.spawnFloater(\n        eb.x + (this.layout.portrait ? 115 : eb.w / 2),\n        eb.y + (this.layout.portrait ? 110 : 150),\n        `-${evalResult.totalAtk + evalResult.totalLightning}`,\n        evalResult.totalLightning > 0 ? \"#38bdf8\" : \"#fb7185\"\n      );\n      this.spawnBurst(eb.x + (this.layout.portrait ? 115 : eb.w / 2), eb.y + (this.layout.portrait ? 110 : 195), \"#fb7185\", 16);\n    }\n    if (evalResult.totalBlock > 0) {\n      this.spawnFloater(eb.x + 86, eb.y + (this.layout.portrait ? 188 : 425), `+${evalResult.totalBlock} \ud83d\udee1`, \"#60a5fa\");\n    }\n    if (evalResult.totalGold > 0) {\n      this.spawnFloater(eb.x + (this.layout.portrait ? 340 : 230), eb.y + (this.layout.portrait ? 188 : 425), `+${evalResult.totalGold} \ud83e\ude99`, \"#fbbf24\");\n    }\n  }\n\n  update(dt) {\n    this.time += dt;\n    if (this.enemyShake > 0) this.enemyShake = Math.max(0, this.enemyShake - dt);\n    if (this.playerShake > 0) this.playerShake = Math.max(0, this.playerShake - dt);\n    if (this.linkPulse > 0) this.linkPulse = Math.max(0, this.linkPulse - dt * 0.75);\n\n    if (this.spinning) {\n      this.spinElapsed += dt;\n      const lockTimes = [this.spinDuration * 0.42, this.spinDuration * 0.7, this.spinDuration];\n      for (let c = 0; c < 3; c++) {\n        if (!this.colLocked[c] && this.spinElapsed >= lockTimes[c]) {\n          this.colLocked[c] = true;\n          if (this._onLockCol) this._onLockCol(c);\n          for (let r = 0; r < 3; r++) {\n            const cr = this.cellRect(r * 3 + c);\n            this.spawnBurst(cr.x + cr.w / 2, cr.y + cr.h / 2, \"#38bdf8\", 5);\n          }\n        }\n      }\n      if (this.spinElapsed >= this.spinDuration) {\n        this.spinning = false;\n        const done = this._onSpinFinish;\n        this._onSpinFinish = null;\n        if (done) done();\n      }\n    }\n\n    for (let i = this.particles.length - 1; i >= 0; i--) {\n      const p = this.particles[i];\n      p.x += p.vx * dt;\n      p.y += p.vy * dt;\n      p.vx *= 0.94;\n      p.vy *= 0.94;\n      p.life -= dt;\n      if (p.life <= 0) this.particles.splice(i, 1);\n    }\n\n    for (let i = this.floaters.length - 1; i >= 0; i--) {\n      const f = this.floaters[i];\n      f.y -= 38 * dt;\n      f.life -= dt;\n      if (f.life <= 0) this.floaters.splice(i, 1);\n    }\n  }\n\n  render(state, lang, strings) {\n    const L = this._syncLayout();\n    const ctx = this.ctx;\n    ctx.clearRect(0, 0, L.w, L.h);\n\n    // Subtle Spire background grid\n    this._drawBackdrop(ctx);\n\n    // Left panel: Enemy + Combat stats\n    this._drawEnemyPanel(ctx, state, lang, strings);\n\n    // Right panel: 3x3 Slot Machine\n    this._drawReelPanel(ctx, state, lang, strings);\n\n    // Synergy connector beams\n    this._drawSynergyLinks(ctx);\n\n    // Particles & Floating Numbers\n    for (const p of this.particles) {\n      const alpha = Math.max(0, p.life / p.maxLife);\n      ctx.globalAlpha = alpha;\n      ctx.fillStyle = p.color;\n      ctx.beginPath();\n      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);\n      ctx.fill();\n    }\n    ctx.globalAlpha = 1;\n\n    ctx.textAlign = \"center\";\n    ctx.textBaseline = \"middle\";\n    for (const f of this.floaters) {\n      const alpha = Math.max(0, Math.min(1, f.life / 0.55));\n      ctx.globalAlpha = alpha;\n      ctx.font = \"900 24px 'Segoe UI', sans-serif\";\n      ctx.fillStyle = \"rgba(0,0,0,0.72)\";\n      ctx.fillText(f.text, f.x + 2, f.y + 2);\n      ctx.fillStyle = f.color;\n      ctx.fillText(f.text, f.x, f.y);\n    }\n    ctx.globalAlpha = 1;\n  }\n\n  _drawBackdrop(ctx) {\n    const L = this.layout;\n    const grad = ctx.createRadialGradient(L.w * 0.62, L.h * 0.48, 30, L.w * 0.5, L.h * 0.5, Math.max(L.w, L.h) * 0.72);\n    grad.addColorStop(0, \"#15213d\");\n    grad.addColorStop(1, \"#080c18\");\n    ctx.fillStyle = grad;\n    ctx.fillRect(0, 0, L.w, L.h);\n\n    ctx.strokeStyle = \"rgba(56, 189, 248, 0.06)\";\n    ctx.lineWidth = 1;\n    for (let x = 0; x < L.w; x += 48) {\n      ctx.beginPath();\n      ctx.moveTo(x, 0);\n      ctx.lineTo(x, L.h);\n      ctx.stroke();\n    }\n    for (let y = 0; y < L.h; y += 48) {\n      ctx.beginPath();\n      ctx.moveTo(0, y);\n      ctx.lineTo(L.w, y);\n      ctx.stroke();\n    }\n  }\n\n  _drawRoundRect(ctx, x, y, w, h, r, fill, stroke, lineWidth = 1.5) {\n    ctx.beginPath();\n    ctx.roundRect(x, y, w, h, r);\n    if (fill) {\n      ctx.fillStyle = fill;\n      ctx.fill();\n    }\n    if (stroke) {\n      ctx.lineWidth = lineWidth;\n      ctx.strokeStyle = stroke;\n      ctx.stroke();\n    }\n  }\n\n  _drawEnemyPanel(ctx, state, lang, strings) {\n    const eb = this.layout.enemyBox;\n    const bx = eb.x + (this.playerShake > 0 ? Math.sin(this.time * 55) * 4 : 0);\n    const by = eb.y;\n    this._drawRoundRect(ctx, bx, by, eb.w, eb.h, 18, \"rgba(15, 23, 42, 0.9)\", \"rgba(56, 189, 248, 0.32)\", 2);\n\n    const enemy = state.enemy;\n    if (!enemy) return;\n\n    const intent = enemy.intents[enemy.intentIdx % enemy.intents.length];\n    const chillScale = state.chilledThisTurn ? 0.75 : 1;\n    const dmgVal = Math.max(1, Math.round(intent.dmg * chillScale));\n    const parts = [];\n    if (intent.hits && intent.hits > 1) parts.push(`\u2694 ${dmgVal}\u00d7${intent.hits}`);\n    else if (intent.dmg > 0) parts.push(`\u2694 ${dmgVal}`);\n    if (intent.block > 0) parts.push(`\ud83d\udee1 +${intent.block}`);\n    if (intent.poison > 0) parts.push(`\u2620 +${intent.poison}`);\n    const ename = lang === \"ja\" ? enemy.nameJa : enemy.nameEn;\n    const label = enemy.isBoss ? `\u2605 BOSS \u2014 FLOOR ${state.floor}` : `FLOOR ${state.floor} / 10`;\n\n    if (this.layout.portrait) {\n      // Compact horizontal enemy banner inside 504x224\n      const sx = bx + 106 + (this.enemyShake > 0 ? Math.sin(this.time * 65) * 6 : 0);\n      const sy = by + 94 + Math.sin(this.time * 2.8) * 4;\n      ctx.save();\n      ctx.translate(sx, sy);\n      ctx.scale(0.84, 0.84);\n      this._drawEnemySprite(ctx, enemy, 0, 0);\n      ctx.restore();\n\n      const infoX = bx + 206;\n      const infoW = eb.w - 224;\n      const infoCx = infoX + infoW / 2;\n\n      ctx.textAlign = \"center\";\n      ctx.font = \"800 12px 'Segoe UI', sans-serif\";\n      ctx.fillStyle = enemy.isBoss ? \"#fbbf24\" : \"#38bdf8\";\n      ctx.fillText(label, infoCx, by + 26);\n\n      ctx.font = \"900 19px 'Segoe UI', 'Meiryo', sans-serif\";\n      ctx.fillStyle = \"#f8fafc\";\n      ctx.fillText(ename, infoCx, by + 52, infoW);\n\n      const hpRatio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));\n      this._drawRoundRect(ctx, infoX, by + 68, infoW, 22, 11, \"#1e293b\", \"rgba(148,163,184,0.3)\", 1);\n      if (hpRatio > 0) {\n        this._drawRoundRect(ctx, infoX + 2, by + 70, Math.max(12, (infoW - 4) * hpRatio), 18, 9, \"#e11d48\", null);\n      }\n      ctx.font = \"800 12.5px 'Segoe UI', sans-serif\";\n      ctx.fillStyle = \"#ffffff\";\n      ctx.fillText(`HP ${Math.max(0, enemy.hp)} / ${enemy.maxHp}`, infoCx, by + 80);\n\n      // Intent + status row\n      this._drawRoundRect(ctx, infoX, by + 104, infoW, 56, 10, \"rgba(30, 41, 59, 0.85)\", \"rgba(251, 113, 133, 0.45)\", 1.5);\n      ctx.font = \"800 10.5px 'Segoe UI', sans-serif\";\n      ctx.fillStyle = \"#fda4af\";\n      ctx.fillText(lang === \"ja\" ? \"\u6575\u306e\u6b21\u306e\u884c\u52d5\" : \"ENEMY INTENT\", infoCx, by + 120);\n      ctx.font = \"900 19px 'Segoe UI', sans-serif\";\n      ctx.fillStyle = \"#f8fafc\";\n      ctx.fillText(parts.join(\"  \"), infoCx, by + 144);\n\n      const lr = state.lastEval;\n      ctx.font = \"800 12.5px 'Segoe UI', sans-serif\";\n      ctx.fillStyle = lr ? \"#fde68a\" : \"#64748b\";\n      const sumTxt = lr\n        ? `\u2694${lr.totalAtk}  \u26a1${lr.totalLightning}  \ud83d\udee1${lr.totalBlock}  \ud83e\ude99+${lr.totalGold}`\n        : strings.tapHint;\n      ctx.fillText(sumTxt, infoCx, by + 194, infoW);\n\n      let badgeText = [];\n      if (enemy.block > 0) badgeText.push(`\ud83d\udee1${enemy.block}`);\n      if (enemy.poison > 0) badgeText.push(`\u2620${enemy.poison}`);\n      if (state.chilledThisTurn) badgeText.push(`\u2744\ufe0f-25%`);\n      if (badgeText.length) {\n        ctx.font = \"800 13px 'Segoe UI', sans-serif\";\n        ctx.fillStyle = \"#a7f3d0\";\n        ctx.fillText(badgeText.join(\"  \"), sx, by + 194);\n      }\n      return;\n    }\n\n    const cx = bx + eb.w / 2;\n\n    // Header badge\n    ctx.font = \"800 12px 'Segoe UI', sans-serif\";\n    ctx.fillStyle = enemy.isBoss ? \"#fbbf24\" : \"#38bdf8\";\n    ctx.textAlign = \"center\";\n    ctx.fillText(label, cx, by + 26);\n\n    // Enemy name\n    ctx.font = \"900 19px 'Segoe UI', 'Meiryo', sans-serif\";\n    ctx.fillStyle = \"#f8fafc\";\n    ctx.fillText(ename, cx, by + 54, eb.w - 28);\n\n    // Monster Vector Art\n    const sx = cx + (this.enemyShake > 0 ? Math.sin(this.time * 65) * 7 : 0);\n    const sy = by + 166 + Math.sin(this.time * 2.8) * 5;\n    this._drawEnemySprite(ctx, enemy, sx, sy);\n\n    // Enemy HP bar\n    const hpRatio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));\n    const barW = eb.w - 48;\n    const barX = bx + 24;\n    const barY = by + 262;\n    this._drawRoundRect(ctx, barX, barY, barW, 22, 11, \"#1e293b\", \"rgba(148,163,184,0.3)\", 1);\n    if (hpRatio > 0) {\n      this._drawRoundRect(ctx, barX + 2, barY + 2, Math.max(12, (barW - 4) * hpRatio), 18, 9, \"#e11d48\", null);\n    }\n    ctx.font = \"800 13px 'Segoe UI', sans-serif\";\n    ctx.fillStyle = \"#ffffff\";\n    ctx.textAlign = \"center\";\n    ctx.fillText(`HP ${Math.max(0, enemy.hp)} / ${enemy.maxHp}`, cx, barY + 12);\n\n    // Enemy Shield & Poison badges\n    let badgeText = [];\n    if (enemy.block > 0) badgeText.push(`\ud83d\udee1 ${enemy.block}`);\n    if (enemy.poison > 0) badgeText.push(`\u2620 ${enemy.poison}`);\n    if (state.chilledThisTurn) badgeText.push(`\u2744\ufe0f -25%`);\n    ctx.font = \"800 14px 'Segoe UI', sans-serif\";\n    ctx.fillStyle = \"#a7f3d0\";\n    ctx.fillText(badgeText.join(\"   \"), cx, barY + 42);\n\n    // Next Enemy Intent Box\n    const intY = by + 324;\n    this._drawRoundRect(ctx, barX, intY, barW, 74, 12, \"rgba(30, 41, 59, 0.85)\", \"rgba(251, 113, 133, 0.45)\", 1.5);\n    ctx.font = \"800 11px 'Segoe UI', sans-serif\";\n    ctx.fillStyle = \"#fda4af\";\n    ctx.fillText(lang === \"ja\" ? \"\u6575\u306e\u6b21\u306e\u884c\u52d5\" : \"ENEMY INTENT\", cx, intY + 18);\n\n    ctx.font = \"900 22px 'Segoe UI', sans-serif\";\n    ctx.fillStyle = \"#f8fafc\";\n    ctx.fillText(parts.join(\"  \"), cx, intY + 48);\n\n    // Last Spin Summary Box\n    const sumY = by + 414;\n    this._drawRoundRect(ctx, barX, sumY, barW, 96, 12, \"rgba(11, 18, 34, 0.9)\", \"rgba(148,163,184,0.22)\", 1);\n    ctx.font = \"800 11px 'Segoe UI', sans-serif\";\n    ctx.fillStyle = \"#94a3b8\";\n    ctx.fillText(lang === \"ja\" ? \"\u76f4\u8fd1\u30b9\u30d4\u30f3\u7d50\u679c\" : \"LAST SPIN OUTPUT\", cx, sumY + 18);\n\n    const lr = state.lastEval;\n    if (lr) {\n      ctx.font = \"800 14px 'Segoe UI', sans-serif\";\n      ctx.fillStyle = \"#fde68a\";\n      ctx.fillText(`\u2694 ${lr.totalAtk}   \u26a1 ${lr.totalLightning}   \ud83d\udee1 ${lr.totalBlock}`, cx, sumY + 46);\n      ctx.fillStyle = \"#a7f3d0\";\n      ctx.fillText(`\ud83e\ude99 +${lr.totalGold}   \u2620 +${lr.totalPoison}   \ud83d\udc9a +${lr.totalHeal}`, cx, sumY + 72);\n    } else {\n      ctx.font = \"700 13px 'Segoe UI', 'Meiryo', sans-serif\";\n      ctx.fillStyle = \"#64748b\";\n      ctx.fillText(strings.tapHint, cx, sumY + 55, barW - 16);\n    }\n  }\n\n  _drawEnemySprite(ctx, enemy, cx, cy) {\n    ctx.save();\n    ctx.translate(cx, cy);\n\n    // Glow halo\n    const glow = ctx.createRadialGradient(0, 0, 12, 0, 0, 74);\n    glow.addColorStop(0, enemy.color + \"55\");\n    glow.addColorStop(1, \"rgba(0,0,0,0)\");\n    ctx.fillStyle = glow;\n    ctx.beginPath();\n    ctx.arc(0, 0, 74, 0, Math.PI * 2);\n    ctx.fill();\n\n    // Stylized silhouette per enemy family\n    const scale = enemy.isBoss ? 1.18 : 1.0;\n    ctx.scale(scale, scale);\n\n    ctx.fillStyle = enemy.color;\n    ctx.strokeStyle = \"#f8fafc\";\n    ctx.lineWidth = 2.5;\n\n    if (enemy.id === \"slime\") {\n      ctx.beginPath();\n      ctx.moveTo(-44, 28);\n      ctx.quadraticCurveTo(-48, -32, 0, -36);\n      ctx.quadraticCurveTo(48, -32, 44, 28);\n      ctx.closePath();\n      ctx.fill();\n      ctx.stroke();\n    } else if (enemy.id === \"warden\" || enemy.id === \"obsidian\" || enemy.id === \"construct\") {\n      ctx.beginPath();\n      ctx.roundRect(-38, -40, 76, 76, 14);\n      ctx.fill();\n      ctx.stroke();\n      // Shoulder spikes\n      ctx.fillStyle = \"#1e293b\";\n      ctx.fillRect(-48, -26, 12, 34);\n      ctx.fillRect(36, -26, 12, 34);\n    } else if (enemy.id === \"sovereign\") {\n      // Crowned Spire Sovereign\n      ctx.beginPath();\n      ctx.moveTo(-42, 34);\n      ctx.lineTo(-34, -22);\n      ctx.lineTo(-18, -46);\n      ctx.lineTo(0, -28);\n      ctx.lineTo(18, -46);\n      ctx.lineTo(34, -22);\n      ctx.lineTo(42, 34);\n      ctx.closePath();\n      ctx.fill();\n      ctx.stroke();\n    } else {\n      // Horned / agile beast diamond\n      ctx.beginPath();\n      ctx.moveTo(0, -44);\n      ctx.lineTo(42, -6);\n      ctx.lineTo(28, 36);\n      ctx.lineTo(-28, 36);\n      ctx.lineTo(-42, -6);\n      ctx.closePath();\n      ctx.fill();\n      ctx.stroke();\n    }\n\n    // Glowing eyes\n    ctx.fillStyle = \"#090d1a\";\n    ctx.beginPath();\n    ctx.arc(-15, -4, 8, 0, Math.PI * 2);\n    ctx.arc(15, -4, 8, 0, Math.PI * 2);\n    ctx.fill();\n    ctx.fillStyle = enemy.isBoss ? \"#fde047\" : \"#ffffff\";\n    ctx.beginPath();\n    ctx.arc(-14, -4, 3.5, 0, Math.PI * 2);\n    ctx.arc(16, -4, 3.5, 0, Math.PI * 2);\n    ctx.fill();\n\n    ctx.restore();\n  }\n\n  _drawReelPanel(ctx, state, lang, strings) {\n    const rb = this.layout.reelBox;\n    this._drawRoundRect(\n      ctx,\n      rb.x,\n      rb.y,\n      rb.w,\n      rb.h,\n      20,\n      \"rgba(13, 20, 39, 0.92)\",\n      \"rgba(251, 191, 36, 0.45)\",\n      2.5\n    );\n\n    // Top marquee header inside reel machine\n    ctx.textAlign = \"center\";\n    ctx.font = \"900 15px 'Segoe UI', sans-serif\";\n    ctx.fillStyle = \"#fde68a\";\n    const headerTxt = this.spinning\n      ? (lang === \"ja\" ? \"\u2726 \u30b9\u30d1\u30a4\u30a2\u30fb\u30ea\u30fc\u30eb\u56de\u8ee2\u4e2d \u2726\" : \"\u2726 SPIRE REEL SPINNING \u2726\")\n      : (lang === \"ja\" ? \"\u2726 3\u00d73 \u30b9\u30d1\u30a4\u30a2\u30fb\u30ea\u30fc\u30eb \u2726\" : \"\u2726 3\u00d73 SPIRE REEL \u2726\");\n    ctx.fillText(headerTxt, rb.x + rb.w / 2, rb.y + 28);\n\n    // Draw 9 cells\n    const allIds = Object.keys(SYMBOL_MAP);\n    for (let i = 0; i < 9; i++) {\n      const r = Math.floor(i / 3);\n      const c = i % 3;\n      const cr = this.cellRect(i);\n      const isHovered = this.hoverCell === i;\n      const isCenter = i === 4 && state.relics.includes(\"runicCompass\");\n\n      // While spinning and column not locked, cycle rapid preview symbols\n      let cell = state.board[i];\n      let offsetY = 0;\n      if (this.spinning && !this.colLocked[c]) {\n        const tick = Math.floor(this.time * 22 + i * 3) % allIds.length;\n        cell = { id: allIds[tick], usesLeft: null };\n        offsetY = Math.sin(this.time * 36 + c) * 6;\n      }\n\n      const sym = cell ? SYMBOL_MAP[cell.id] : null;\n      const rarityColor = sym ? RARITY_COLORS[sym.rarity] : \"rgba(148,163,184,0.22)\";\n      const bgFill = isHovered ? \"#1f2e52\" : isCenter ? \"#192647\" : \"#111a31\";\n      const borderStroke = isHovered ? \"#fde047\" : rarityColor;\n\n      this._drawRoundRect(ctx, cr.x, cr.y, cr.w, cr.h, 14, bgFill, borderStroke, isHovered ? 2.5 : 1.8);\n\n      if (!sym) {\n        ctx.font = \"700 13px 'Segoe UI', sans-serif\";\n        ctx.fillStyle = \"#475569\";\n        ctx.textAlign = \"center\";\n        ctx.fillText(\"EMPTY\", cr.x + cr.w / 2, cr.y + cr.h / 2);\n        continue;\n      }\n\n      ctx.save();\n      ctx.beginPath();\n      ctx.roundRect(cr.x + 2, cr.y + 2, cr.w - 4, cr.h - 4, 12);\n      ctx.clip();\n\n      // Subtle glow orb behind symbol\n      const orb = ctx.createRadialGradient(\n        cr.x + cr.w / 2,\n        cr.y + cr.h * 0.44 + offsetY,\n        4,\n        cr.x + cr.w / 2,\n        cr.y + cr.h * 0.44 + offsetY,\n        48\n      );\n      orb.addColorStop(0, sym.accent + \"38\");\n      orb.addColorStop(1, \"rgba(0,0,0,0)\");\n      ctx.fillStyle = orb;\n      ctx.fillRect(cr.x, cr.y, cr.w, cr.h);\n\n      // Center relic crown marker\n      if (isCenter) {\n        ctx.font = \"800 10px 'Segoe UI', sans-serif\";\n        ctx.fillStyle = \"#fbbf24\";\n        ctx.textAlign = \"left\";\n        ctx.fillText(\"\ud83e\udded\u00d71.5\", cr.x + 8, cr.y + 15);\n      }\n\n      // Bomb remaining uses tag\n      if (cell.usesLeft !== null && cell.usesLeft !== undefined) {\n        ctx.font = \"800 10px 'Segoe UI', sans-serif\";\n        ctx.fillStyle = \"#fb923c\";\n        ctx.textAlign = \"right\";\n        ctx.fillText(`${cell.usesLeft}u`, cr.x + cr.w - 8, cr.y + 15);\n      }\n\n      // Symbol Icon\n      ctx.textAlign = \"center\";\n      ctx.textBaseline = \"middle\";\n      ctx.font = \"44px 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif\";\n      ctx.fillText(sym.icon, cr.x + cr.w / 2, cr.y + 54 + offsetY);\n\n      // Symbol Name\n      ctx.textBaseline = \"alphabetic\";\n      ctx.font = \"800 12.5px 'Segoe UI', 'Meiryo', sans-serif\";\n      ctx.fillStyle = \"#f1f5f9\";\n      const sname = lang === \"ja\" ? sym.nameJa : sym.nameEn;\n      ctx.fillText(sname, cr.x + cr.w / 2, cr.y + 104 + offsetY, cr.w - 14);\n\n      // Computed cell output chips (when locked)\n      const evalCell = !this.spinning && this.lastPerCell[i];\n      if (evalCell) {\n        const chips = [];\n        if (evalCell.atk > 0) chips.push(`\u2694${evalCell.atk}`);\n        if (evalCell.lightning > 0) chips.push(`\u26a1${evalCell.lightning}`);\n        if (evalCell.block > 0) chips.push(`\ud83d\udee1${evalCell.block}`);\n        if (evalCell.gold > 0) chips.push(`\ud83e\ude99${evalCell.gold}`);\n        if (evalCell.poison > 0) chips.push(`\u2620${evalCell.poison}`);\n        if (evalCell.heal > 0) chips.push(`\ud83d\udc9a${evalCell.heal}`);\n        if (evalCell.mult > 1 && chips.length === 0) chips.push(`\u00d7${evalCell.mult}`);\n        const line = chips.slice(0, 3).join(\" \");\n        if (line) {\n          ctx.font = \"800 12px 'Segoe UI', sans-serif\";\n          ctx.fillStyle = evalCell.synergyCount > 0 ? \"#fde047\" : \"#93c5fd\";\n          ctx.fillText(line, cr.x + cr.w / 2, cr.y + 129, cr.w - 12);\n        }\n      }\n\n      ctx.restore();\n    }\n  }\n\n  _drawSynergyLinks(ctx) {\n    if (this.spinning || !this.lastLinks || this.lastLinks.length === 0) return;\n    const pulse = 0.35 + 0.35 * Math.sin(this.time * 5.2);\n    ctx.save();\n    for (const lk of this.lastLinks) {\n      const ra = this.cellRect(lk.a);\n      const rb = this.cellRect(lk.b);\n      const ax = ra.x + ra.w / 2;\n      const ay = ra.y + ra.h / 2;\n      const bx = rb.x + rb.w / 2;\n      const by = rb.y + rb.h / 2;\n\n      ctx.strokeStyle = lk.color;\n      ctx.globalAlpha = Math.min(0.85, pulse + this.linkPulse * 0.4);\n      ctx.lineWidth = 4;\n      ctx.beginPath();\n      ctx.moveTo(ax, ay);\n      ctx.lineTo(bx, by);\n      ctx.stroke();\n\n      ctx.fillStyle = \"#ffffff\";\n      ctx.beginPath();\n      ctx.arc(ax, ay, 4, 0, Math.PI * 2);\n      ctx.arc(bx, by, 4, 0, Math.PI * 2);\n      ctx.fill();\n    }\n    ctx.restore();\n  }\n}\n"],["src/main.js","// Spin Spire Main Entry: Game State, Turn Loop, Shop/Relic/Lab Modals, SDK v3 & Input\n\nimport {\n  SYMBOLS,\n  SYMBOL_MAP,\n  RELICS,\n  RELIC_MAP,\n  LAB_UPGRADES,\n  RARITY_COLORS,\n  getEnemyForFloor\n} from \"./data.js\";\nimport { STRINGS, detectDefaultLang } from \"./i18n.js\";\nimport { StorageManager } from \"./storage.js\";\nimport { CrazyGamesBridge } from \"./sdk.js\";\nimport { AudioEngine } from \"./audio.js\";\nimport { SpireCanvasEngine, evaluateBoard } from \"./engine.js\";\n\nconst storage = new StorageManager();\nconst sdk = new CrazyGamesBridge();\nconst audio = new AudioEngine();\n\nlet saveData = storage.load();\nlet lang = saveData.lang || detectDefaultLang();\nlet uidCounter = 1;\n\nfunction nextUid() {\n  return uidCounter++;\n}\n\nfunction makeSymbolInstance(id) {\n  return {\n    uid: nextUid(),\n    id,\n    usesLeft: id === \"bomb\" ? 2 : null\n  };\n}\n\n// Runtime state\nconst state = {\n  phase: \"title\", // title | playing | shop | relic | bag | lab | pause | result\n  floor: 1,\n  endlessMode: false,\n  hp: 60,\n  maxHp: 60,\n  block: 0,\n  gold: 10,\n  freeRerolls: 0,\n  gearSpinCounter: 0,\n  bag: [],\n  relics: [],\n  board: new Array(9).fill(null),\n  enemy: null,\n  lastEval: null,\n  chilledThisTurn: false,\n  totalDmgRun: 0,\n  totalSynergiesRun: 0,\n  shardsEarnedRun: 0,\n  revivedThisRun: false,\n  speedMult: 1,\n  adPaused: false,\n  pausedFromPhase: \"playing\",\n  bagRemoveMode: false,\n  shopOffers: [],\n  shopRelicOffer: null,\n  relicDraftChoices: [],\n  fps: 60\n};\n\n// DOM references\nconst el = {\n  canvas: document.getElementById(\"gameCanvas\"),\n  pillFloor: document.getElementById(\"pillFloor\"),\n  pillHp: document.getElementById(\"pillHp\"),\n  pillShield: document.getElementById(\"pillShield\"),\n  pillGold: document.getElementById(\"pillGold\"),\n  pillShards: document.getElementById(\"pillShards\"),\n  pillSynergy: document.getElementById(\"pillSynergy\"),\n  btnLangTop: document.getElementById(\"btnLangTop\"),\n  btnMuteTop: document.getElementById(\"btnMuteTop\"),\n  btnPauseTop: document.getElementById(\"btnPauseTop\"),\n  btnBag: document.getElementById(\"btnBag\"),\n  btnSpeed: document.getElementById(\"btnSpeed\"),\n  btnSpin: document.getElementById(\"btnSpin\"),\n  relicBar: document.getElementById(\"relicBar\"),\n  symbolTooltip: document.getElementById(\"symbolTooltip\"),\n\n  overlayTitle: document.getElementById(\"overlayTitle\"),\n  overlayHow: document.getElementById(\"overlayHow\"),\n  overlayShop: document.getElementById(\"overlayShop\"),\n  overlayRelic: document.getElementById(\"overlayRelic\"),\n  overlayBag: document.getElementById(\"overlayBag\"),\n  overlayLab: document.getElementById(\"overlayLab\"),\n  overlayPause: document.getElementById(\"overlayPause\"),\n  overlayResult: document.getElementById(\"overlayResult\"),\n  overlayAd: document.getElementById(\"overlayAd\"),\n\n  txtTitleBadge: document.getElementById(\"txtTitleBadge\"),\n  txtTitleSub: document.getElementById(\"txtTitleSub\"),\n  statBestFloor: document.getElementById(\"statBestFloor\"),\n  statRunsWon: document.getElementById(\"statRunsWon\"),\n  statTitleShards: document.getElementById(\"statTitleShards\"),\n  btnPlay: document.getElementById(\"btnPlay\"),\n  btnLab: document.getElementById(\"btnLab\"),\n  btnTitleHow: document.getElementById(\"btnTitleHow\"),\n  btnTitleLang: document.getElementById(\"btnTitleLang\"),\n\n  txtHowTitle: document.getElementById(\"txtHowTitle\"),\n  txtHowList: document.getElementById(\"txtHowList\"),\n  btnHowClose: document.getElementById(\"btnHowClose\"),\n\n  txtShopTitle: document.getElementById(\"txtShopTitle\"),\n  txtShopSub: document.getElementById(\"txtShopSub\"),\n  shopGoldVal: document.getElementById(\"shopGoldVal\"),\n  shopBagCount: document.getElementById(\"shopBagCount\"),\n  shopRelicBanner: document.getElementById(\"shopRelicBanner\"),\n  shopChoices: document.getElementById(\"shopChoices\"),\n  btnShopReroll: document.getElementById(\"btnShopReroll\"),\n  btnShopRemove: document.getElementById(\"btnShopRemove\"),\n  btnShopAdBoost: document.getElementById(\"btnShopAdBoost\"),\n  btnShopSkip: document.getElementById(\"btnShopSkip\"),\n\n  txtRelicTitle: document.getElementById(\"txtRelicTitle\"),\n  txtRelicSub: document.getElementById(\"txtRelicSub\"),\n  relicChoices: document.getElementById(\"relicChoices\"),\n\n  txtBagTitle: document.getElementById(\"txtBagTitle\"),\n  txtBagSub: document.getElementById(\"txtBagSub\"),\n  bagGrid: document.getElementById(\"bagGrid\"),\n  btnBagClose: document.getElementById(\"btnBagClose\"),\n\n  txtLabTitle: document.getElementById(\"txtLabTitle\"),\n  txtLabSub: document.getElementById(\"txtLabSub\"),\n  labShardsVal: document.getElementById(\"labShardsVal\"),\n  labUpgrades: document.getElementById(\"labUpgrades\"),\n  btnLabAdShards: document.getElementById(\"btnLabAdShards\"),\n  btnLabDone: document.getElementById(\"btnLabDone\"),\n  btnLabClose: document.getElementById(\"btnLabClose\"),\n\n  txtPauseTitle: document.getElementById(\"txtPauseTitle\"),\n  txtVolLabel: document.getElementById(\"txtVolLabel\"),\n  rngVolume: document.getElementById(\"rngVolume\"),\n  txtVolPct: document.getElementById(\"txtVolPct\"),\n  btnPauseMute: document.getElementById(\"btnPauseMute\"),\n  btnPauseLang: document.getElementById(\"btnPauseLang\"),\n  btnResume: document.getElementById(\"btnResume\"),\n  btnRestartRun: document.getElementById(\"btnRestartRun\"),\n  btnPauseMenu: document.getElementById(\"btnPauseMenu\"),\n\n  txtResultBadge: document.getElementById(\"txtResultBadge\"),\n  txtResultTitle: document.getElementById(\"txtResultTitle\"),\n  txtResultSummary: document.getElementById(\"txtResultSummary\"),\n  resultMetrics: document.getElementById(\"resultMetrics\"),\n  btnResultEndless: document.getElementById(\"btnResultEndless\"),\n  btnResultRetry: document.getElementById(\"btnResultRetry\"),\n  btnResultAdRevive: document.getElementById(\"btnResultAdRevive\"),\n  btnResultLab: document.getElementById(\"btnResultLab\"),\n  btnResultMenu: document.getElementById(\"btnResultMenu\"),\n\n  txtAdWait: document.getElementById(\"txtAdWait\"),\n  txtAdSub: document.getElementById(\"txtAdSub\")\n};\n\nconst engine = new SpireCanvasEngine(el.canvas);\n\nfunction S() {\n  return STRINGS[lang] || STRINGS.en;\n}\n\nfunction persistSave() {\n  saveData.lang = lang;\n  saveData.volume = audio.volume;\n  saveData.muted = audio.userMuted;\n  storage.save(saveData);\n}\n\nfunction applyLangUI() {\n  const s = S();\n  document.documentElement.lang = lang;\n  el.btnLangTop.textContent = lang.toUpperCase();\n  el.txtTitleBadge.textContent = s.titleBadge;\n  el.txtTitleSub.textContent = s.titleSub;\n  el.btnPlay.textContent = s.playBtn;\n  el.btnLab.textContent = s.labBtn;\n  el.btnTitleHow.textContent = s.howBtn;\n  el.btnTitleLang.textContent = lang === \"ja\" ? \"\u65e5\u672c\u8a9e / EN\" : \"EN / \u65e5\u672c\u8a9e\";\n\n  el.txtHowTitle.textContent = s.howTitle;\n  el.txtHowList.innerHTML = s.howItems.map((item) => `<li>${item}</li>`).join(\"\");\n  el.btnHowClose.textContent = s.gotIt;\n\n  el.txtShopTitle.textContent = s.shopTitle;\n  el.txtShopSub.textContent = s.shopSub;\n  el.btnShopAdBoost.textContent = s.shopAdBoost;\n  el.btnShopSkip.textContent = s.nextSpin;\n\n  el.txtRelicTitle.textContent = s.relicTitle;\n  el.txtRelicSub.textContent = s.relicSub;\n\n  el.txtLabTitle.textContent = s.labTitle;\n  el.txtLabSub.textContent = s.labSub;\n  el.btnLabAdShards.textContent = s.labAdShards;\n  el.btnLabDone.textContent = s.back;\n\n  el.txtPauseTitle.textContent = s.pauseTitle;\n  el.txtVolLabel.textContent = s.volume;\n  el.btnPauseLang.textContent = lang === \"ja\" ? \"\u65e5\u672c\u8a9e / EN\" : \"EN / \u65e5\u672c\u8a9e\";\n  el.btnResume.textContent = s.resume;\n  el.btnRestartRun.textContent = s.newRun;\n  el.btnPauseMenu.textContent = s.titleMenu;\n\n  el.btnResultEndless.textContent = s.endlessBtn;\n  el.btnResultRetry.textContent = s.playAgain;\n  el.btnResultAdRevive.textContent = s.adRevive;\n  el.btnResultLab.textContent = s.labBtn;\n  el.btnResultMenu.textContent = s.titleMenu;\n\n  el.txtAdWait.textContent = s.adWait;\n  el.txtAdSub.textContent = s.adSub;\n\n  refreshHUD();\n  if (state.phase === \"shop\") renderShop();\n  if (state.phase === \"lab\") renderLab();\n  if (state.phase === \"relic\") renderRelicDraft();\n  if (state.phase === \"bag\") renderBag();\n}\n\nfunction toggleLanguage() {\n  lang = lang === \"en\" ? \"ja\" : \"en\";\n  persistSave();\n  applyLangUI();\n}\n\nfunction refreshAudioUI() {\n  const s = S();\n  const muted = audio.userMuted || audio.sdkMuted;\n  el.btnMuteTop.textContent = muted ? \"\ud83d\udd07\" : \"\ud83d\udd0a\";\n  el.btnPauseMute.textContent = audio.userMuted ? s.muteOn : s.muteOff;\n  const pct = Math.round(audio.volume * 100);\n  el.rngVolume.value = String(pct);\n  el.txtVolPct.textContent = `${pct}%`;\n}\n\nfunction hideAllOverlays() {\n  [\n    el.overlayTitle,\n    el.overlayHow,\n    el.overlayShop,\n    el.overlayRelic,\n    el.overlayBag,\n    el.overlayLab,\n    el.overlayPause,\n    el.overlayResult,\n    el.overlayAd\n  ].forEach((ov) => ov.classList.add(\"hidden\"));\n}\n\nfunction refreshHUD() {\n  const s = S();\n  el.pillFloor.textContent = `F ${state.floor}/10`;\n  el.pillHp.textContent = `HP ${Math.max(0, state.hp)}/${state.maxHp}`;\n  el.pillShield.textContent = `\ud83d\udee1 ${state.block}`;\n  el.pillGold.textContent = `\ud83e\ude99 ${state.gold}`;\n  el.pillShards.textContent = `\ud83d\udc8e ${saveData.shards}`;\n  el.pillSynergy.textContent = `${s.synergies}: ${state.totalSynergiesRun}`;\n  el.btnBag.textContent = `\ud83c\udf92 ${s.bagBtn} (${state.bag.length})`;\n  el.btnSpeed.textContent = `\u26a1 ${state.speedMult}X`;\n  el.btnSpin.textContent = engine.spinning ? s.spinning : s.spin;\n  el.btnSpin.disabled =\n    state.adPaused || state.phase !== \"playing\" || engine.spinning;\n\n  el.statBestFloor.textContent = `${s.bestFloor}: ${saveData.bestFloor}`;\n  el.statRunsWon.textContent = `${s.victories}: ${saveData.victories}`;\n  el.statTitleShards.textContent = `${s.shards}: ${saveData.shards}`;\n\n  // Relic chips\n  el.relicBar.innerHTML = state.relics\n    .map((rid) => {\n      const r = RELIC_MAP[rid];\n      if (!r) return \"\";\n      const name = lang === \"ja\" ? r.nameJa : r.nameEn;\n      const desc = lang === \"ja\" ? r.descJa : r.descEn;\n      return `<div class=\"relic-chip\" title=\"${name}: ${desc}\">${r.icon} ${name}</div>`;\n    })\n    .join(\"\");\n}\n\nfunction drawNineFromBag(bag) {\n  const pool = [...bag];\n  for (let i = pool.length - 1; i > 0; i--) {\n    const j = Math.floor(Math.random() * (i + 1));\n    [pool[i], pool[j]] = [pool[j], pool[i]];\n  }\n  const board = new Array(9).fill(null);\n  for (let i = 0; i < Math.min(9, pool.length); i++) {\n    board[i] = pool[i];\n  }\n  return board;\n}\n\nfunction spawnEnemyForFloor(floor) {\n  const tpl = getEnemyForFloor(floor);\n  const startPoison = state.relics.includes(\"toxicFlask\") ? 4 : 0;\n  return {\n    ...tpl,\n    hp: tpl.maxHp,\n    block: 0,\n    poison: startPoison,\n    intentIdx: 0\n  };\n}\n\nfunction startNewRun() {\n  const ranks = saveData.labRanks || {};\n  state.floor = 1;\n  state.endlessMode = false;\n  state.maxHp = 60 + (ranks.vitalCore || 0) * 10;\n  state.hp = state.maxHp;\n  state.block = 0;\n  state.gold = 10 + (ranks.gildedPouch || 0) * 8;\n  state.freeRerolls = ranks.masterBag || 0;\n  state.gearSpinCounter = 0;\n  state.relics = [];\n  state.lastEval = null;\n  state.chilledThisTurn = false;\n  state.totalDmgRun = 0;\n  state.totalSynergiesRun = 0;\n  state.shardsEarnedRun = 0;\n  state.revivedThisRun = false;\n\n  // Starter bag (9 symbols)\n  const starter = [\"sword\", \"sword\", \"shield\", \"shield\", \"coin\", \"spark\", \"poison\", \"herb\", \"dagger\"];\n  const bonusPool = [\"knight\", \"crown\", \"storm\"];\n  for (let i = 0; i < (ranks.masterBag || 0); i++) {\n    starter.push(bonusPool[i % bonusPool.length]);\n  }\n  state.bag = starter.map(makeSymbolInstance);\n\n  // Starting relics from Relic Vault Lab\n  const availRelics = RELICS.map((r) => r.id);\n  for (let i = 0; i < (ranks.relicVault || 0) && availRelics.length > 0; i++) {\n    const idx = Math.floor(Math.random() * availRelics.length);\n    state.relics.push(availRelics.splice(idx, 1)[0]);\n  }\n\n  state.enemy = spawnEnemyForFloor(1);\n  state.board = drawNineFromBag(state.bag);\n  engine.lastLinks = [];\n  engine.lastPerCell = [];\n\n  saveData.totalRuns = (saveData.totalRuns || 0) + 1;\n  persistSave();\n\n  hideAllOverlays();\n  state.phase = \"playing\";\n  sdk.gameplayStart();\n  refreshHUD();\n}\n\nfunction triggerSpin() {\n  if (state.adPaused || state.phase !== \"playing\" || engine.spinning) return;\n  audio.playSpinStart();\n  state.chilledThisTurn = false;\n  state.board = drawNineFromBag(state.bag);\n  el.symbolTooltip.classList.add(\"hidden\");\n  refreshHUD();\n\n  engine.startSpinAnimation({\n    speedMult: state.speedMult,\n    onLockCol: (col) => {\n      audio.playReelLock(col);\n    },\n    onFinish: () => {\n      resolveSpinTurn();\n    }\n  });\n}\n\nfunction resolveSpinTurn() {\n  const res = evaluateBoard(state.board, {\n    relics: state.relics,\n    enemyPoison: state.enemy ? state.enemy.poison : 0,\n    playerHp: state.hp,\n    playerMaxHp: state.maxHp,\n    arcaneForgeRank: (saveData.labRanks && saveData.labRanks.arcaneForge) || 0\n  });\n\n  state.lastEval = res;\n  state.chilledThisTurn = res.chilled;\n  state.totalSynergiesRun += res.synergyCount;\n\n  // Decrement Bomb uses and remove depleted bombs\n  for (const cell of state.board) {\n    if (cell && cell.id === \"bomb\" && cell.usesLeft !== null) {\n      cell.usesLeft -= 1;\n    }\n  }\n  state.bag = state.bag.filter((item) => item.usesLeft === null || item.usesLeft > 0);\n\n  // Clockwork Gear reroll counter\n  if (res.gearCount > 0) {\n    state.gearSpinCounter += res.gearCount;\n    while (state.gearSpinCounter >= 3) {\n      state.gearSpinCounter -= 3;\n      state.freeRerolls += 1;\n    }\n  }\n\n  // Player gains\n  state.gold += res.totalGold;\n  state.block += res.totalBlock;\n  if (res.totalHeal > 0) {\n    state.hp = Math.min(state.maxHp, state.hp + res.totalHeal);\n  }\n  if (res.totalSelfDmg > 0) {\n    state.hp = Math.max(1, state.hp - res.totalSelfDmg);\n  }\n\n  // Apply damage to enemy\n  const enemy = state.enemy;\n  let dmgDealt = 0;\n  if (res.totalLightning > 0) {\n    enemy.hp -= res.totalLightning;\n    dmgDealt += res.totalLightning;\n    audio.playLightning();\n  }\n  if (res.totalAtk > 0) {\n    const blocked = Math.min(enemy.block, res.totalAtk);\n    enemy.block -= blocked;\n    const hpDmg = res.totalAtk - blocked;\n    enemy.hp -= hpDmg;\n    dmgDealt += res.totalAtk;\n    audio.playAttack();\n  }\n  if (res.totalPoison > 0) {\n    enemy.poison += res.totalPoison;\n  }\n  if (res.totalBlock > 0) audio.playShield();\n  if (res.totalGold > 0) audio.playCoin();\n  if (res.synergyCount > 0) {\n    audio.playSynergy(res.synergyCount);\n    if (res.synergyCount >= 4) sdk.happytime();\n  }\n\n  state.totalDmgRun += dmgDealt;\n  engine.triggerSynergyFX(res);\n  refreshHUD();\n\n  // Check enemy defeat\n  if (enemy.hp <= 0) {\n    handleEnemyDefeated();\n    return;\n  }\n\n  // Enemy Turn after short visual beat\n  setTimeout(() => {\n    if (state.phase !== \"playing\") return;\n    executeEnemyTurn();\n  }, Math.round(340 / state.speedMult));\n}\n\nfunction executeEnemyTurn() {\n  const enemy = state.enemy;\n  if (!enemy) return;\n\n  // Poison tick at start of enemy turn\n  if (enemy.poison > 0) {\n    enemy.hp -= enemy.poison;\n    engine.spawnFloater(184, 150, `-${enemy.poison} \u2620`, \"#4ade80\");\n    enemy.poison = Math.max(0, enemy.poison - 1);\n    if (enemy.hp <= 0) {\n      handleEnemyDefeated();\n      return;\n    }\n  }\n\n  const intent = enemy.intents[enemy.intentIdx % enemy.intents.length];\n  enemy.intentIdx += 1;\n\n  if (intent.block > 0) {\n    enemy.block += intent.block;\n  }\n\n  const chillScale = state.chilledThisTurn ? 0.75 : 1;\n  const hitDmg = Math.max(1, Math.round((intent.dmg || 0) * chillScale));\n  const hits = intent.hits || (hitDmg > 0 ? 1 : 0);\n\n  let totalUnblocked = 0;\n  for (let h = 0; h < hits; h++) {\n    const blocked = Math.min(state.block, hitDmg);\n    state.block -= blocked;\n    const rem = hitDmg - blocked;\n    totalUnblocked += rem;\n  }\n\n  if (intent.poison > 0) {\n    totalUnblocked += intent.poison;\n  }\n\n  if (totalUnblocked > 0) {\n    state.hp = Math.max(0, state.hp - totalUnblocked);\n    engine.playerShake = 0.25;\n    audio.playEnemyHit();\n  } else if (hits > 0) {\n    audio.playShield();\n  }\n\n  // Retain Block if Aegis Core relic owned\n  if (state.relics.includes(\"aegisCore\")) {\n    state.block = Math.floor(state.block * 0.4);\n  } else {\n    state.block = 0;\n  }\n\n  refreshHUD();\n\n  if (state.hp <= 0) {\n    handlePlayerDefeat();\n    return;\n  }\n\n  openShop();\n}\n\nfunction handleEnemyDefeated() {\n  const enemy = state.enemy;\n  state.gold += enemy.goldReward;\n  if (state.relics.includes(\"vampFang\")) {\n    state.hp = Math.min(state.maxHp, state.hp + 4);\n  }\n\n  const earned = enemy.isBoss ? (state.floor >= 10 ? 16 : 7) : 2;\n  state.shardsEarnedRun += earned;\n  saveData.shards += earned;\n  saveData.bestFloor = Math.max(saveData.bestFloor, state.floor);\n\n  if (enemy.isBoss) {\n    sdk.happytime();\n    audio.playVictory();\n  } else {\n    audio.playBuy();\n  }\n\n  // Victory on Floor 10 (first clear)\n  if (state.floor === 10 && !state.endlessMode) {\n    saveData.victories = (saveData.victories || 0) + 1;\n    persistSave();\n    showRunResult(true);\n    return;\n  }\n\n  persistSave();\n\n  const clearedRelicDrop = enemy.relicDrop;\n  state.floor += 1;\n  saveData.bestFloor = Math.max(saveData.bestFloor, state.floor);\n  if (state.relics.includes(\"chronoSpring\")) {\n    state.freeRerolls += 1;\n  }\n  state.block = 0;\n  state.enemy = spawnEnemyForFloor(state.floor);\n  refreshHUD();\n\n  if (clearedRelicDrop) {\n    openRelicDraft();\n  } else {\n    openShop();\n  }\n}\n\nfunction handlePlayerDefeat() {\n  audio.playDefeat();\n  saveData.bestFloor = Math.max(saveData.bestFloor, state.floor);\n  persistSave();\n  showRunResult(false);\n}\n\nfunction showRunResult(isVictory) {\n  const s = S();\n  sdk.gameplayStop();\n  hideAllOverlays();\n  state.phase = \"result\";\n\n  el.txtResultBadge.textContent = isVictory ? s.victoryBadge : s.defeatBadge;\n  el.txtResultTitle.textContent = isVictory ? s.victoryTitle : s.defeatTitle;\n  el.txtResultSummary.textContent = isVictory ? s.victorySub : s.defeatSub;\n\n  el.btnResultEndless.classList.toggle(\"hidden\", !isVictory);\n  el.btnResultAdRevive.classList.toggle(\"hidden\", isVictory || state.revivedThisRun);\n\n  el.resultMetrics.innerHTML = `\n    <div class=\"metric-box\">${s.metricFloor}<strong>F ${state.floor}</strong></div>\n    <div class=\"metric-box\">${s.metricDmg}<strong>${state.totalDmgRun}</strong></div>\n    <div class=\"metric-box\">${s.metricSyn}<strong>${state.totalSynergiesRun}</strong></div>\n    <div class=\"metric-box\">${s.metricShards}<strong>+${state.shardsEarnedRun} \ud83d\udc8e</strong></div>\n  `;\n\n  el.overlayResult.classList.remove(\"hidden\");\n  refreshHUD();\n}\n\nfunction rollShopOffers() {\n  const hasLoadedDice = state.relics.includes(\"loadedDice\");\n  const f = state.floor;\n  const weights = {\n    common: Math.max(25, 68 - f * 4 - (hasLoadedDice ? 16 : 0)),\n    uncommon: 26 + Math.min(14, f * 1.5),\n    rare: 6 + f * 1.8 + (hasLoadedDice ? 10 : 0),\n    legendary: (f >= 3 ? 2 + f * 0.9 : 0) + (hasLoadedDice ? 6 : 0)\n  };\n  const totalW = weights.common + weights.uncommon + weights.rare + weights.legendary;\n\n  const pickByRarity = (r) => {\n    const pool = SYMBOLS.filter((sym) => sym.rarity === r);\n    return pool[Math.floor(Math.random() * pool.length)];\n  };\n\n  const chosen = [];\n  const usedIds = new Set();\n  for (let i = 0; i < 3; i++) {\n    let roll = Math.random() * totalW;\n    let rarity = \"common\";\n    for (const r of [\"common\", \"uncommon\", \"rare\", \"legendary\"]) {\n      roll -= weights[r];\n      if (roll <= 0) {\n        rarity = r;\n        break;\n      }\n    }\n    let sym = pickByRarity(rarity);\n    let guard = 0;\n    while (usedIds.has(sym.id) && guard < 10) {\n      sym = pickByRarity(rarity);\n      guard++;\n    }\n    usedIds.add(sym.id);\n    chosen.push(sym);\n  }\n  state.shopOffers = chosen;\n\n  // Offer a Relic in shop if player doesn't own all and luck hits (or floor >= 3)\n  const unowned = RELICS.filter((r) => !state.relics.includes(r.id));\n  if (unowned.length > 0 && (state.floor >= 2 || Math.random() < 0.5)) {\n    state.shopRelicOffer = unowned[Math.floor(Math.random() * unowned.length)];\n  } else {\n    state.shopRelicOffer = null;\n  }\n}\n\nfunction priceWithDiscount(baseCost) {\n  return state.relics.includes(\"merchantSeal\") ? Math.max(1, Math.round(baseCost * 0.75)) : baseCost;\n}\n\nfunction openShop() {\n  state.phase = \"shop\";\n  rollShopOffers();\n  renderShop();\n  hideAllOverlays();\n  el.overlayShop.classList.remove(\"hidden\");\n  refreshHUD();\n}\n\nfunction renderShop() {\n  const s = S();\n  el.shopGoldVal.textContent = `\ud83e\ude99 ${state.gold}`;\n  el.shopBagCount.textContent = `${s.bagBtn}: ${state.bag.length}`;\n\n  const rerollCost = state.freeRerolls > 0 ? 0 : 3;\n  el.btnShopReroll.textContent =\n    rerollCost === 0 ? `${s.freeReroll} (${state.freeRerolls})` : `${s.reroll} (${rerollCost}G)`;\n  el.btnShopReroll.disabled = rerollCost > state.gold;\n\n  const removeCost = priceWithDiscount(6);\n  el.btnShopRemove.textContent = `${s.removeSym} (${removeCost}G)`;\n  el.btnShopRemove.disabled = state.gold < removeCost || state.bag.length <= 5;\n\n  // Relic banner in shop\n  if (state.shopRelicOffer) {\n    const r = state.shopRelicOffer;\n    const rCost = priceWithDiscount(r.cost);\n    const rName = lang === \"ja\" ? r.nameJa : r.nameEn;\n    const rDesc = lang === \"ja\" ? r.descJa : r.descEn;\n    el.shopRelicBanner.classList.remove(\"hidden\");\n    el.shopRelicBanner.innerHTML = `\n      <div><strong>${r.icon} ${rName}</strong> \u2014 ${rDesc}</div>\n      <button id=\"btnBuyShopRelic\" class=\"btn-secondary btn-sm\" type=\"button\" ${state.gold < rCost ? \"disabled\" : \"\"}>${rCost}G</button>\n    `;\n    const btnRel = document.getElementById(\"btnBuyShopRelic\");\n    if (btnRel) {\n      btnRel.onclick = () => {\n        if (state.gold < rCost) return;\n        state.gold -= rCost;\n        state.relics.push(r.id);\n        state.shopRelicOffer = null;\n        audio.playBuy();\n        renderShop();\n        refreshHUD();\n      };\n    }\n  } else {\n    el.shopRelicBanner.classList.add(\"hidden\");\n  }\n\n  // 3 symbol choice cards\n  el.shopChoices.innerHTML = state.shopOffers\n    .map((sym, idx) => {\n      const cost = priceWithDiscount(sym.cost);\n      const name = lang === \"ja\" ? sym.nameJa : sym.nameEn;\n      const desc = lang === \"ja\" ? sym.descJa : sym.descEn;\n      const syn = lang === \"ja\" ? sym.synJa : sym.synEn;\n      const rarLbl = s.rarity[sym.rarity] || sym.rarity;\n      const disabled = state.gold < cost ? \"disabled\" : \"\";\n      return `\n        <button class=\"choice-card rarity-${sym.rarity}\" data-offer-idx=\"${idx}\" type=\"button\" ${disabled}>\n          <div class=\"choice-top\">\n            <span class=\"choice-icon\">${sym.icon}</span>\n            <span class=\"choice-rarity\" style=\"color:${RARITY_COLORS[sym.rarity]}\">${rarLbl}</span>\n          </div>\n          <div class=\"choice-name\">${name}</div>\n          <div class=\"choice-desc\">${desc}<br><span style=\"color:#67e8f9\">${syn}</span></div>\n          <div class=\"choice-price\">\ud83e\ude99 ${cost}G</div>\n        </button>\n      `;\n    })\n    .join(\"\");\n\n  el.shopChoices.querySelectorAll(\"[data-offer-idx]\").forEach((btn) => {\n    btn.addEventListener(\"click\", () => {\n      if (state.adPaused) return;\n      const sym = state.shopOffers[Number(btn.dataset.offerIdx)];\n      if (!sym) return;\n      const cost = priceWithDiscount(sym.cost);\n      if (state.gold < cost) return;\n      state.gold -= cost;\n      state.bag.push(makeSymbolInstance(sym.id));\n      audio.playBuy();\n      closeShopToPlay();\n    });\n  });\n}\n\nfunction closeShopToPlay() {\n  hideAllOverlays();\n  state.phase = \"playing\";\n  refreshHUD();\n}\n\nfunction openRelicDraft() {\n  const pool = RELICS.filter((r) => !state.relics.includes(r.id));\n  if (pool.length === 0) {\n    openShop();\n    return;\n  }\n  const shuffled = [...pool].sort(() => Math.random() - 0.5);\n  state.relicDraftChoices = shuffled.slice(0, 3);\n  state.phase = \"relic\";\n  renderRelicDraft();\n  hideAllOverlays();\n  el.overlayRelic.classList.remove(\"hidden\");\n}\n\nfunction renderRelicDraft() {\n  el.relicChoices.innerHTML = state.relicDraftChoices\n    .map((r, idx) => {\n      const name = lang === \"ja\" ? r.nameJa : r.nameEn;\n      const desc = lang === \"ja\" ? r.descJa : r.descEn;\n      return `\n        <button class=\"choice-card rarity-legendary\" data-relic-idx=\"${idx}\" type=\"button\">\n          <div class=\"choice-top\">\n            <span class=\"choice-icon\">${r.icon}</span>\n            <span class=\"choice-rarity\" style=\"color:#fbbf24\">RELIC</span>\n          </div>\n          <div class=\"choice-name\">${name}</div>\n          <div class=\"choice-desc\">${desc}</div>\n        </button>\n      `;\n    })\n    .join(\"\");\n\n  el.relicChoices.querySelectorAll(\"[data-relic-idx]\").forEach((btn) => {\n    btn.addEventListener(\"click\", () => {\n      const r = state.relicDraftChoices[Number(btn.dataset.relicIdx)];\n      if (r && !state.relics.includes(r.id)) {\n        state.relics.push(r.id);\n        audio.playBuy();\n      }\n      openShop();\n    });\n  });\n}\n\nfunction openBag(removeMode = false) {\n  state.bagRemoveMode = removeMode;\n  state.pausedFromPhase = state.phase === \"bag\" ? state.pausedFromPhase : state.phase;\n  state.phase = \"bag\";\n  renderBag();\n  hideAllOverlays();\n  el.overlayBag.classList.remove(\"hidden\");\n}\n\nfunction renderBag() {\n  const s = S();\n  el.txtBagTitle.textContent = state.bagRemoveMode ? s.removeTitle : `${s.bagTitle} (${state.bag.length})`;\n  el.txtBagSub.textContent = state.bagRemoveMode ? s.removeSub : s.bagSub;\n\n  el.bagGrid.innerHTML = state.bag\n    .map((item) => {\n      const sym = SYMBOL_MAP[item.id];\n      if (!sym) return \"\";\n      const name = lang === \"ja\" ? sym.nameJa : sym.nameEn;\n      const desc = lang === \"ja\" ? sym.descJa : sym.descEn;\n      const cls = state.bagRemoveMode ? \"bag-item removable\" : \"bag-item\";\n      return `\n        <button class=\"${cls}\" data-uid=\"${item.uid}\" type=\"button\">\n          <div class=\"choice-top\">\n            <span style=\"font-size:20px\">${sym.icon}</span>\n            <span class=\"choice-rarity\" style=\"color:${RARITY_COLORS[sym.rarity]}\">${s.rarity[sym.rarity]}</span>\n          </div>\n          <div class=\"choice-name\">${name}</div>\n          <div class=\"choice-desc\">${desc}</div>\n        </button>\n      `;\n    })\n    .join(\"\");\n\n  if (state.bagRemoveMode) {\n    el.bagGrid.querySelectorAll(\"[data-uid]\").forEach((btn) => {\n      btn.addEventListener(\"click\", () => {\n        const removeCost = priceWithDiscount(6);\n        if (state.gold < removeCost || state.bag.length <= 5) return;\n        const uid = Number(btn.dataset.uid);\n        state.bag = state.bag.filter((it) => it.uid !== uid);\n        state.gold -= removeCost;\n        audio.playBuy();\n        state.bagRemoveMode = false;\n        state.phase = \"shop\";\n        hideAllOverlays();\n        el.overlayShop.classList.remove(\"hidden\");\n        renderShop();\n        refreshHUD();\n      });\n    });\n  }\n}\n\nfunction openLab(fromPhase = \"title\") {\n  state.pausedFromPhase = fromPhase;\n  state.phase = \"lab\";\n  renderLab();\n  hideAllOverlays();\n  el.overlayLab.classList.remove(\"hidden\");\n}\n\nfunction renderLab() {\n  const s = S();\n  el.labShardsVal.textContent = `\ud83d\udc8e ${saveData.shards}`;\n  el.labUpgrades.innerHTML = LAB_UPGRADES.map((up) => {\n    const rank = (saveData.labRanks && saveData.labRanks[up.id]) || 0;\n    const isMax = rank >= up.maxRank;\n    const cost = up.baseCost + rank * up.stepCost;\n    const name = lang === \"ja\" ? up.nameJa : up.nameEn;\n    const desc = lang === \"ja\" ? up.descJa : up.descEn;\n    return `\n      <div class=\"lab-item\">\n        <div class=\"lab-item-head\">\n          <span>${up.icon} ${name}</span>\n          <span style=\"color:#c4b5fd\">${rank}/${up.maxRank}</span>\n        </div>\n        <div class=\"choice-desc\">${desc}</div>\n        <button class=\"btn-secondary btn-sm\" data-lab-id=\"${up.id}\" type=\"button\" ${isMax || saveData.shards < cost ? \"disabled\" : \"\"}>\n          ${isMax ? s.maxed : `${s.upgrade} (\ud83d\udc8e ${cost})`}\n        </button>\n      </div>\n    `;\n  }).join(\"\");\n\n  el.labUpgrades.querySelectorAll(\"[data-lab-id]\").forEach((btn) => {\n    btn.addEventListener(\"click\", () => {\n      const up = LAB_UPGRADES.find((u) => u.id === btn.dataset.labId);\n      if (!up) return;\n      const rank = (saveData.labRanks && saveData.labRanks[up.id]) || 0;\n      if (rank >= up.maxRank) return;\n      const cost = up.baseCost + rank * up.stepCost;\n      if (saveData.shards < cost) return;\n      saveData.shards -= cost;\n      saveData.labRanks[up.id] = rank + 1;\n      persistSave();\n      audio.playBuy();\n      renderLab();\n      refreshHUD();\n    });\n  });\n}\n\nfunction openPause() {\n  if (state.adPaused || state.phase === \"title\" || state.phase === \"result\") return;\n  if (state.phase === \"pause\") {\n    closePause();\n    return;\n  }\n  state.pausedFromPhase = state.phase;\n  state.phase = \"pause\";\n  sdk.gameplayStop();\n  hideAllOverlays();\n  el.overlayPause.classList.remove(\"hidden\");\n  refreshAudioUI();\n  refreshHUD();\n}\n\nfunction closePause() {\n  if (state.phase !== \"pause\") return;\n  hideAllOverlays();\n  const target = state.pausedFromPhase || \"playing\";\n  state.phase = target;\n  if (target === \"shop\") el.overlayShop.classList.remove(\"hidden\");\n  else if (target === \"relic\") el.overlayRelic.classList.remove(\"hidden\");\n  else if (target === \"bag\") el.overlayBag.classList.remove(\"hidden\");\n  else sdk.gameplayStart();\n  refreshHUD();\n}\n\nfunction triggerRewardedAd(onReward) {\n  if (state.adPaused) return;\n  state.adPaused = true;\n  audio.setAdMuted(true);\n  el.overlayAd.classList.remove(\"hidden\");\n  refreshHUD();\n\n  const restore = () => {\n    state.adPaused = false;\n    audio.setAdMuted(false);\n    el.overlayAd.classList.add(\"hidden\");\n    refreshAudioUI();\n    refreshHUD();\n  };\n\n  sdk.requestRewardedAd({\n    onStart: () => {\n      sdk.gameplayStop();\n    },\n    onFinish: () => {\n      restore();\n      if (typeof onReward === \"function\") onReward();\n    },\n    onError: () => {\n      restore();\n    }\n  });\n}\n\nfunction showTooltipForCell(idx) {\n  if (idx < 0 || idx > 8 || state.phase !== \"playing\" || engine.spinning) {\n    el.symbolTooltip.classList.add(\"hidden\");\n    return;\n  }\n  const cell = state.board[idx];\n  if (!cell) {\n    el.symbolTooltip.classList.add(\"hidden\");\n    return;\n  }\n  const sym = SYMBOL_MAP[cell.id];\n  if (!sym) return;\n  const name = lang === \"ja\" ? sym.nameJa : sym.nameEn;\n  const desc = lang === \"ja\" ? sym.descJa : sym.descEn;\n  const syn = lang === \"ja\" ? sym.synJa : sym.synEn;\n  el.symbolTooltip.innerHTML = `<strong>${sym.icon} ${name}</strong> \u2014 ${desc}<span class=\"tt-syn\">${syn}</span>`;\n  el.symbolTooltip.classList.remove(\"hidden\");\n}\n\n// Event bindings\nel.btnPlay.addEventListener(\"click\", startNewRun);\nel.btnSpin.addEventListener(\"click\", triggerSpin);\nel.btnSpeed.addEventListener(\"click\", () => {\n  state.speedMult = state.speedMult === 1 ? 2 : 1;\n  refreshHUD();\n});\nel.btnBag.addEventListener(\"click\", () => {\n  if (state.phase === \"playing\" && !engine.spinning) openBag(false);\n});\nel.btnBagClose.addEventListener(\"click\", () => {\n  hideAllOverlays();\n  if (state.bagRemoveMode) {\n    state.bagRemoveMode = false;\n    state.phase = \"shop\";\n    el.overlayShop.classList.remove(\"hidden\");\n  } else {\n    state.phase = state.pausedFromPhase === \"shop\" ? \"shop\" : \"playing\";\n    if (state.phase === \"shop\") el.overlayShop.classList.remove(\"hidden\");\n  }\n  refreshHUD();\n});\n\nel.btnTitleLang.addEventListener(\"click\", toggleLanguage);\nel.btnLangTop.addEventListener(\"click\", toggleLanguage);\nel.btnPauseLang.addEventListener(\"click\", toggleLanguage);\n\nel.btnMuteTop.addEventListener(\"click\", () => {\n  audio.setUserMuted(!audio.userMuted);\n  persistSave();\n  refreshAudioUI();\n});\nel.btnPauseMute.addEventListener(\"click\", () => {\n  audio.setUserMuted(!audio.userMuted);\n  persistSave();\n  refreshAudioUI();\n});\nel.rngVolume.addEventListener(\"input\", (e) => {\n  audio.setVolume(Number(e.target.value) / 100);\n  persistSave();\n  refreshAudioUI();\n});\n\nel.btnPauseTop.addEventListener(\"click\", openPause);\nel.btnResume.addEventListener(\"click\", closePause);\nel.btnRestartRun.addEventListener(\"click\", startNewRun);\nel.btnPauseMenu.addEventListener(\"click\", () => {\n  sdk.gameplayStop();\n  hideAllOverlays();\n  state.phase = \"title\";\n  el.overlayTitle.classList.remove(\"hidden\");\n  refreshHUD();\n});\n\nel.btnTitleHow.addEventListener(\"click\", () => {\n  hideAllOverlays();\n  el.overlayHow.classList.remove(\"hidden\");\n});\nel.btnHowClose.addEventListener(\"click\", () => {\n  hideAllOverlays();\n  el.overlayTitle.classList.remove(\"hidden\");\n});\n\nel.btnLab.addEventListener(\"click\", () => openLab(\"title\"));\nel.btnResultLab.addEventListener(\"click\", () => openLab(\"result\"));\nconst closeLab = () => {\n  hideAllOverlays();\n  if (state.pausedFromPhase === \"result\") {\n    state.phase = \"result\";\n    el.overlayResult.classList.remove(\"hidden\");\n  } else {\n    state.phase = \"title\";\n    el.overlayTitle.classList.remove(\"hidden\");\n  }\n  refreshHUD();\n};\nel.btnLabDone.addEventListener(\"click\", closeLab);\nel.btnLabClose.addEventListener(\"click\", closeLab);\n\nel.btnLabAdShards.addEventListener(\"click\", () => {\n  triggerRewardedAd(() => {\n    saveData.shards += 25;\n    persistSave();\n    audio.playBuy();\n    renderLab();\n    refreshHUD();\n  });\n});\n\nel.btnShopReroll.addEventListener(\"click\", () => {\n  if (state.adPaused) return;\n  if (state.freeRerolls > 0) {\n    state.freeRerolls -= 1;\n  } else if (state.gold >= 3) {\n    state.gold -= 3;\n  } else {\n    return;\n  }\n  audio.playSpinStart();\n  rollShopOffers();\n  renderShop();\n  refreshHUD();\n});\n\nel.btnShopRemove.addEventListener(\"click\", () => {\n  const cost = priceWithDiscount(6);\n  if (state.gold < cost || state.bag.length <= 5) return;\n  openBag(true);\n});\n\nel.btnShopAdBoost.addEventListener(\"click\", () => {\n  triggerRewardedAd(() => {\n    state.gold += 15;\n    rollShopOffers();\n    audio.playCoin();\n    renderShop();\n    refreshHUD();\n  });\n});\n\nel.btnShopSkip.addEventListener(\"click\", () => {\n  if (state.adPaused) return;\n  state.gold += 2;\n  audio.playCoin();\n  closeShopToPlay();\n});\n\nel.btnResultRetry.addEventListener(\"click\", startNewRun);\nel.btnResultEndless.addEventListener(\"click\", () => {\n  state.endlessMode = true;\n  state.floor = 11;\n  state.enemy = spawnEnemyForFloor(11);\n  hideAllOverlays();\n  state.phase = \"playing\";\n  sdk.gameplayStart();\n  openShop();\n});\nel.btnResultAdRevive.addEventListener(\"click\", () => {\n  triggerRewardedAd(() => {\n    state.revivedThisRun = true;\n    state.hp = Math.min(state.maxHp, 30);\n    hideAllOverlays();\n    state.phase = \"playing\";\n    sdk.gameplayStart();\n    refreshHUD();\n  });\n});\nel.btnResultMenu.addEventListener(\"click\", () => {\n  hideAllOverlays();\n  state.phase = \"title\";\n  el.overlayTitle.classList.remove(\"hidden\");\n  refreshHUD();\n});\n\n// Canvas pointer hover / tap for symbol inspection\nel.canvas.addEventListener(\"mousemove\", (e) => {\n  const idx = engine.cellAtPoint(e.clientX, e.clientY);\n  engine.hoverCell = idx;\n  showTooltipForCell(idx);\n});\nel.canvas.addEventListener(\"mouseleave\", () => {\n  engine.hoverCell = -1;\n  el.symbolTooltip.classList.add(\"hidden\");\n});\nel.canvas.addEventListener(\"click\", (e) => {\n  const idx = engine.cellAtPoint(e.clientX, e.clientY);\n  engine.hoverCell = idx;\n  showTooltipForCell(idx);\n});\n\nwindow.addEventListener(\"keydown\", (e) => {\n  if (state.adPaused) {\n    e.preventDefault();\n    return;\n  }\n  if (e.code === \"Space\" || e.code === \"Enter\") {\n    if (state.phase === \"playing\" && !engine.spinning) {\n      e.preventDefault();\n      triggerSpin();\n    }\n  } else if (e.code === \"Escape\" || e.code === \"KeyP\") {\n    if (state.phase === \"playing\" || state.phase === \"pause\" || state.phase === \"shop\") {\n      e.preventDefault();\n      openPause();\n    }\n  }\n});\n\n// Main RAF Loop with FPS tracking\nlet lastTs = performance.now();\nlet fpsAcc = 0;\nlet fpsFrames = 0;\n\nfunction frameLoop(now) {\n  const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));\n  lastTs = now;\n\n  fpsAcc += dt;\n  fpsFrames += 1;\n  if (fpsAcc >= 0.5) {\n    state.fps = Math.round(fpsFrames / fpsAcc);\n    fpsAcc = 0;\n    fpsFrames = 0;\n  }\n\n  engine.update(dt);\n  engine.render(state, lang, S());\n  requestAnimationFrame(frameLoop);\n}\n\n// Public verification & asset-capture interface\nwindow.__SPIN_SPIRE__ = {\n  getState: () => ({\n    phase: state.phase,\n    floor: state.floor,\n    hp: state.hp,\n    maxHp: state.maxHp,\n    block: state.block,\n    gold: state.gold,\n    shards: saveData.shards,\n    bagCount: state.bag.length,\n    synergiesTotal: state.totalSynergiesRun,\n    enemyHp: state.enemy ? state.enemy.hp : 0,\n    fps: state.fps,\n    volume: audio.volume,\n    effectiveVolume: audio.getEffectiveVolume(),\n    sdkMuted: audio.sdkMuted,\n    adPaused: state.adPaused,\n    adMuted: audio.adMuted,\n    storageTier: storage.activeTier,\n    sdkCounts: { ...sdk.counts },\n    spinning: engine.spinning,\n    lang\n  }),\n  setBoardPreview: (ids) => {\n    state.board = ids.slice(0, 9).map(makeSymbolInstance);\n    const ev = evaluateBoard(state.board, {\n      relics: state.relics,\n      enemyPoison: state.enemy ? state.enemy.poison : 0,\n      playerHp: state.hp,\n      playerMaxHp: state.maxHp,\n      arcaneForgeRank: 0\n    });\n    state.lastEval = ev;\n    engine.triggerSynergyFX(ev);\n  },\n  setSpeed: (m) => {\n    state.speedMult = m === 2 ? 2 : 1;\n    refreshHUD();\n  }\n};\n\n// Boot sequence\nasync function boot() {\n  sdk.loadingStart();\n  audio.setVolume(saveData.volume ?? 0.7);\n  audio.setUserMuted(Boolean(saveData.muted));\n  sdk.setMuteChangeCallback((muted) => {\n    audio.setSdkMuted(muted);\n    refreshAudioUI();\n  });\n\n  await sdk.init(storage);\n  saveData = storage.load();\n  if (saveData.lang) lang = saveData.lang;\n  audio.setVolume(saveData.volume ?? 0.7);\n  audio.setUserMuted(Boolean(saveData.muted));\n\n  // Render an attractive starter board behind title overlay\n  state.enemy = spawnEnemyForFloor(1);\n  state.board = [\"sword\", \"shield\", \"crown\", \"mult2\", \"core\", \"coin\", \"spark\", \"storm\", \"phoenix\"].map(\n    makeSymbolInstance\n  );\n  const previewEval = evaluateBoard(state.board, {\n    relics: [],\n    enemyPoison: 0,\n    playerHp: 60,\n    playerMaxHp: 60,\n    arcaneForgeRank: 0\n  });\n  state.lastEval = previewEval;\n  engine.lastLinks = previewEval.links;\n  engine.lastPerCell = previewEval.perCell;\n\n  applyLangUI();\n  refreshAudioUI();\n  refreshHUD();\n\n  sdk.loadingStop();\n  requestAnimationFrame(frameLoop);\n}\n\nboot();\n"]],"specs":{"src/data.js":{},"src/i18n.js":{},"src/storage.js":{},"src/sdk.js":{},"src/audio.js":{},"src/engine.js":{"./data.js":"src/data.js"},"src/main.js":{"./data.js":"src/data.js","./i18n.js":"src/i18n.js","./storage.js":"src/storage.js","./sdk.js":"src/sdk.js","./audio.js":"src/audio.js","./engine.js":"src/engine.js"}},"entries":["src/main.js"]};
+  const urls = Object.create(null);
+  function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  for (const [id, raw] of B.order) {
+    let code = raw;
+    const smap = B.specs[id] || {};
+    for (const spec of Object.keys(smap)) {
+      const targetUrl = urls[smap[spec]];
+      if (!targetUrl) continue;
+      const re = new RegExp('(["\'])' + escRe(spec) + '\\1', 'g');
+      code = code.replace(re, JSON.stringify(targetUrl));
+    }
+    urls[id] = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  }
+  for (const ent of B.entries) {
+    if (urls[ent]) await import(urls[ent]);
+  }
+})();
+</script>
+</body>
+</html>

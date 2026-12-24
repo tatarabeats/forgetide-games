@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+(function () {
+  if (window.CrazyGames) return;
+  var _mem = {};
+  window.CrazyGames = {
+    SDK: {
+      environment: 'disabled',
+      init: function () { return Promise.resolve(); },
+      game: {
+        settings: { muteAudio: false, disableChat: false },
+        addSettingsChangeListener: function () {},
+        removeSettingsChangeListener: function () {},
+        loadingStart: function () {},
+        loadingStop: function () {},
+        gameplayStart: function () {},
+        gameplayStop: function () {},
+        happytime: function () {}
+      },
+      ad: {
+        isAdPlaying: false,
+        hasAdblock: function () { return Promise.resolve(false); },
+        requestAd: function (type, cb) { cb = cb || {}; if (cb.adFinished) try { cb.adFinished(); } catch (e) {} }
+      },
+      banner: { requestBanner: function () { return Promise.resolve(); }, clearAllBanners: function () {} },
+      data: {
+        getItem: function (k) { try { return localStorage.getItem(k); } catch (e) { return _mem[k] || null; } },
+        setItem: function (k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { _mem[k] = String(v); } },
+        removeItem: function (k) { try { localStorage.removeItem(k); } catch (e) { delete _mem[k]; } },
+        clear: function () { _mem = {}; }
+      },
+      user: { isUserAccountAvailable: false, getUser: function () { return Promise.resolve(null); } }
+    }
+  };
+})();
+</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="Pilot a heavy magnet crane truck, pull scrap with electric arcs, and sort steel, drums, and appliances into matching drop bays.">
+  <title>Magnet Yard</title>
+  <link rel="icon" href="data:,">
+  <style>
+:root {
+  font-family: "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  color: #e9eff3;
+  background: #10161a;
+  --ink: #e9eff3;
+  --amber: #f0b443;
+  --cyan: #5ae8ff;
+  --rust: #c64b33;
+  --panel: #192127;
+  --panel-border: rgba(135, 165, 185, 0.24);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  min-width: 300px;
+  overflow-x: hidden;
+}
+body {
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 0%, #1d2830 0%, #0d1216 70%);
+  padding-bottom: 10px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { opacity: 0.48; cursor: default; }
+button:focus-visible, canvas:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.masthead {
+  max-width: 1240px;
+  margin: auto;
+  padding: 8px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--panel-border);
+}
+.identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.emblem {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  background: linear-gradient(135deg, #e8ad38, #b5681c);
+  color: #14191d;
+  font: 900 19px system-ui, sans-serif;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 232, 168, 0.55);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+.identity p { font-size: 10.5px; font-weight: 700; margin: 0; color: #8da4b2; letter-spacing: 0.04em; }
+h1 { font-size: clamp(18px, 2.2vw, 26px); line-height: 1.1; letter-spacing: -0.02em; margin: 1px 0 0; color: #f6f9fb; }
+
+.ledger { display: flex; align-items: center; gap: 16px; text-align: right; flex-wrap: wrap; }
+.ledger span { display: block; font-size: 10.5px; color: #8ca0ad; }
+.ledger strong { font-size: clamp(16px, 2vw, 22px); font-variant-numeric: tabular-nums; color: #ffe07c; }
+.head-actions { display: flex; align-items: center; gap: 8px; }
+.sound-btn, .pause-btn {
+  background: #222d34;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #d6e4ec;
+  white-space: nowrap;
+}
+.sound-btn[aria-pressed="true"] { border-color: var(--cyan); color: #8ef2ff; }
+.sound-btn:hover, .pause-btn:hover { border-color: rgba(160, 200, 225, 0.55); }
+
+main {
+  max-width: 1240px;
+  margin: 10px auto 0;
+  padding: 0 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 284px;
+  gap: 14px;
+  align-items: start;
+}
+
+.yard-section, .card {
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+}
+.yard-section { overflow: hidden; min-width: 0; }
+.yard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 13px;
+  background: #141b20;
+  border-bottom: 1px solid var(--panel-border);
+  flex-wrap: wrap;
+}
+.yard-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.yard-heading h2 { margin: 0; font-size: 14.5px; color: #f1f6f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.pulse-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #273239;
+  color: #8ba0ad;
+  border: 1px solid rgba(135, 165, 185, 0.2);
+  white-space: nowrap;
+}
+.pulse-badge.is-ready {
+  background: rgba(34, 185, 255, 0.16);
+  color: #72f0ff;
+  border-color: rgba(90, 232, 255, 0.6);
+}
+.pulse-badge.is-active {
+  background: rgba(90, 232, 255, 0.3);
+  color: #ffffff;
+  border-color: #aef6ff;
+}
+
+.magnet-state {
+  background: #263138;
+  border: 1px solid rgba(150, 175, 190, 0.2);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #a9bac4;
+  white-space: nowrap;
+}
+.magnet-state.on {
+  background: rgba(66, 206, 255, 0.2);
+  border-color: rgba(90, 232, 255, 0.72);
+  color: #93f3ff;
+}
+
+.playfield { position: relative; background: #14191d; }
+#yard {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 166px);
+  aspect-ratio: 960 / 620;
+  cursor: grab;
+  touch-action: none;
+}
+#yard:active { cursor: grabbing; }
+
+.toast {
+  pointer-events: none;
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  white-space: nowrap;
+  background: rgba(14, 21, 26, 0.92);
+  color: #ffe89e;
+  border: 1px solid rgba(240, 196, 86, 0.65);
+  border-radius: 6px;
+  padding: 5px 13px;
+  font-weight: 800;
+  font-size: 13.5px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+aside { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card { padding: 12px 13px; }
+.tag { margin: 0 0 3px; color: var(--amber); font-size: 11px; font-weight: 800; letter-spacing: 0.06em; }
+.card h2 { font-size: 15.5px; margin: 0 0 4px; color: #f2f7fa; }
+.assignment h2 { font-size: 17.5px; line-height: 1.24; }
+.card p:not(.tag) { font-size: 12.2px; line-height: 1.42; margin: 4px 0 0; color: #9eb2bf; }
+
+.progress-label { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; margin: 9px 0 4px; color: #cedce4; }
+progress { width: 100%; height: 9px; accent-color: var(--amber); border-radius: 999px; display: block; }
+.pulse-card progress { accent-color: var(--cyan); margin: 6px 0 6px; }
+
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  background: linear-gradient(180deg, #de6444, #b43e25);
+  border: 1px solid rgba(255, 198, 170, 0.4);
+  border-radius: 6px;
+  color: #fff7eb;
+  font-weight: 800;
+  margin-top: 9px;
+  padding: 7px 10px;
+}
+
+.upgrade { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.upgrade button {
+  display: grid;
+  gap: 2px;
+  min-width: 72px;
+  flex-shrink: 0;
+  border: 1px solid rgba(240, 180, 67, 0.55);
+  border-radius: 7px;
+  background: linear-gradient(180deg, #2a333b, #1d242a);
+  padding: 6px 10px;
+  text-align: center;
+}
+.upgrade button:not(:disabled):hover { border-color: #ffe07c; background: #313d47; }
+.upgrade button span:first-child { font-weight: 900; font-size: 11.5px; color: var(--amber); }
+.upgrade button span:last-child { font-size: 12px; font-weight: 800; color: #f6f9fb; }
+
+.pulse-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pulse-timer { font-size: 11.5px; font-weight: 800; color: var(--cyan); white-space: nowrap; }
+.pulse-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.pulse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #244a5c, #17303d);
+  border: 1px solid rgba(90, 232, 255, 0.55);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #cff8ff;
+}
+.pulse-btn:not(:disabled):hover { border-color: #aef6ff; background: #29596f; }
+
+.controls-bar {
+  max-width: min(1204px, calc(100vw - 24px));
+  width: fit-content;
+  margin: 10px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: rgba(13, 19, 24, 0.92);
+  border: 1px solid rgba(125, 165, 190, 0.34);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  font-weight: 700;
+  color: #d7e5ed;
+}
+.controls-bar span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #27343d;
+  border: 1px solid rgba(150, 185, 210, 0.38);
+  color: #ffe38a;
+  font: 800 11px/1.35 "Segoe UI", system-ui, sans-serif;
+}
+body[data-input="gamepad"] kbd {
+  color: #82f1ff;
+  border-color: rgba(90, 232, 255, 0.45);
+}
+
+/* --- Title & Modal Overlays --- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: rgba(9, 13, 17, 0.72);
+  backdrop-filter: blur(5px);
+}
+.overlay-card {
+  width: 100%;
+  max-width: min(460px, calc(100vw - 28px));
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  background: linear-gradient(180deg, #1b242b 0%, #131a20 100%);
+  border: 1px solid rgba(240, 180, 67, 0.48);
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68);
+  text-align: center;
+}
+.overlay-kicker {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+}
+.overlay-card h2 {
+  margin: 4px 0 8px;
+  font-size: clamp(24px, 4vw, 32px);
+  line-height: 1.1;
+  color: #fff6dc;
+}
+.overlay-tag {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #b4c6d1;
+}
+.overlay-how {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  background: rgba(14, 19, 23, 0.72);
+  border: 1px solid rgba(135, 165, 185, 0.2);
+  border-radius: 8px;
+  text-align: left;
+  font-size: 12.2px;
+  line-height: 1.55;
+  color: #d6e4ec;
+}
+.overlay-how div + div { margin-top: 4px; }
+.overlay-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+.btn-action {
+  min-width: 148px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 224, 152, 0.52);
+  background: linear-gradient(180deg, #e59c36, #b86c19);
+  color: #14171a;
+  font-size: 15px;
+  font-weight: 900;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.btn-action:hover { filter: brightness(1.08); }
+.btn-secondary {
+  min-width: 126px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(135, 165, 185, 0.35);
+  background: #222d34;
+  color: #d8e5ed;
+  font-size: 14px;
+  font-weight: 800;
+}
+.btn-secondary:hover { border-color: var(--cyan); }
+
+/* Compact height tuning for CrazyGames 907x510 / 800x450 iframes */
+@media (max-height: 620px) and (min-width: 681px) {
+  .masthead { padding: 5px 14px; }
+  .emblem { width: 28px; height: 28px; font-size: 16px; }
+  h1 { font-size: 18px; }
+  .ledger { gap: 12px; }
+  .ledger strong { font-size: 16px; }
+  main { margin-top: 6px; padding: 0 14px; grid-template-columns: minmax(0, 1fr) 254px; gap: 10px; }
+  .yard-heading { padding: 5px 10px; }
+  #yard { max-height: calc(100vh - 134px); }
+  aside { gap: 7px; }
+  .card { padding: 8px 10px; }
+  .assignment h2 { font-size: 15px; }
+  .card p:not(.tag) { font-size: 11px; line-height: 1.32; }
+  .progress-label { margin: 6px 0 3px; font-size: 11px; }
+  .primary { margin-top: 6px; padding: 5px 8px; font-size: 12.5px; }
+  .controls-bar { margin-top: 6px; padding: 4px 12px; font-size: 11px; }
+}
+
+@media (max-width: 920px) {
+  .masthead, main { padding-left: 12px; padding-right: 12px; }
+  main { grid-template-columns: minmax(0, 1fr) 232px; gap: 10px; }
+}
+
+@media (max-width: 680px) {
+  .masthead { padding: 8px 12px; }
+  .ledger { gap: 10px; width: 100%; justify-content: space-between; text-align: left; }
+  main { display: block; padding: 0 10px; }
+  #yard { max-height: 60vh; }
+  aside { margin-top: 10px; }
+  .controls-bar { border-radius: 12px; font-size: 11px; gap: 6px 10px; padding: 6px 10px; }
+}
+
+</style>
+  </head>
+<body data-input="keyboard">
+  <header class="masthead">
+    <div class="identity">
+      <span class="emblem" aria-hidden="true">M</span>
+      <div>
+        <p id="kicker-text">METRO SCRAP RECOVERY</p>
+        <h1 id="game-title">Magnet Yard</h1>
+      </div>
+    </div>
+    <div class="ledger">
+      <div><span id="cash-label">Funds</span><strong id="money">$0</strong></div>
+      <div><span id="best-label">Best Haul</span><strong id="record">0</strong></div>
+      <div class="head-actions">
+        <button id="sound" class="sound-btn" type="button" aria-pressed="true">Sound Ready</button>
+        <button id="pause-btn" class="pause-btn" type="button">Pause</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="yard-section" class="yard-section" aria-label="Recovery Yard">
+      <div class="yard-heading">
+        <div class="yard-title-wrap">
+          <h2 id="yard-name">Morning Loading Bay</h2>
+          <span id="pulse-badge" class="pulse-badge is-ready">Pulse READY</span>
+        </div>
+        <span id="magnet-state" class="magnet-state">Magnet OFF</span>
+      </div>
+      <div class="playfield">
+        <canvas id="yard" width="960" height="620" tabindex="0" aria-label="Scrap Recovery Yard"></canvas>
+        <div id="toast" class="toast" role="status" hidden></div>
+      </div>
+    </section>
+
+    <aside id="orders-aside" aria-label="Shift Orders">
+      <section class="card assignment">
+        <p class="tag" id="shift-label">SHIFT 1</p>
+        <h2 id="assignment-title">Clear the Loading Bay</h2>
+        <p id="assignment-description">Sort Steel, Drums, and Appliances into matching colored drop bays on the right.</p>
+        <div class="progress-label"><span id="delivered-label">Sorted Scrap</span><strong id="progress-text">0 / 24</strong></div>
+        <progress id="progress" value="0" max="24"></progress>
+        <button id="next" class="primary" type="button" hidden><span id="next-label">Next Shift</span> <kbd id="next-kbd">ENTER</kbd></button>
+      </section>
+
+      <section class="card upgrade">
+        <div>
+          <h2 id="upgrade-title">Magnet Upgrade</h2>
+          <p id="upgrade-info">Capacity 4 → 8. Wider pull radius.</p>
+        </div>
+        <button id="upgrade" type="button" disabled>
+          <span id="upgrade-kbd">X / Y</span>
+          <span id="upgrade-price">$350</span>
+        </button>
+      </section>
+
+      <section class="card pulse-card">
+        <div class="pulse-head">
+          <h2 id="pulse-head">Overcharge Pulse</h2>
+          <span id="pulse-timer" class="pulse-timer">READY</span>
+        </div>
+        <progress id="pulse-bar" value="100" max="100" aria-label="Pulse charge level"></progress>
+        <div class="pulse-foot">
+          <p id="pulse-desc">Pulls nearby scrap and boosts magnet reach &amp; speed for 2s.</p>
+          <button id="pulse-btn" class="pulse-btn" type="button"><span id="pulse-btn-label">Pulse</span> <kbd id="pulse-kbd">SHIFT</kbd></button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer id="controls-bar" class="controls-bar" aria-live="polite"></footer>
+
+  <div id="title-overlay" class="overlay">
+    <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="title-modal-heading">
+      <p id="title-kicker" class="overlay-kicker">METRO SCRAP RECOVERY</p>
+      <h2 id="title-modal-heading">Magnet Yard</h2>
+      <p id="title-tag" class="overlay-tag">Drive the heavy magnet crane rig, grab scrap with electric arcs, and sort into matching bays.</p>
+      <div class="overlay-how">
+        <div id="title-how-1"></div>
+        <div id="title-how-2"></div>
+        <div id="title-how-3"></div>
+      </div>
+      <div id="title-btns" class="overlay-btns"></div>
+    </div>
+  </div>
+
+  <div id="modal-overlay" class="overlay" hidden>
+    <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+      <h2 id="modal-heading">Paused</h2>
+      <p id="modal-body" class="overlay-tag"></p>
+      <div id="modal-btns" class="overlay-btns"></div>
+    </div>
+  </div>
+
+  <script>
+/* CrazyGames SDK v3 platform layer with safe storage fallback and frame loop.
+   Works identically when the SDK or Web Storage is blocked. */
+(function () {
+  'use strict';
+  var sdk = null;
+  var hooked = false;
+  var wantPlaying = false;
+  var sentPlaying = false;
+  var sentStartAt = 0;
+  var sentStopAt = 0;
+  var sendTimer = null;
+  var muteListeners = [];
+  var adListeners = [];
+  var platformMute = false;
+  var adMuted = false;
+  var lastAdPlaying = false;
+  var lsOk = true;
+  var ssOk = true;
+  var memStore = {};
+  var loadStarted = false;
+  var loadStopped = false;
+  var loadSentStart = false;
+  var loadSentStop = false;
+
+  function call(fn) {
+    try {
+      if (sdk) return fn(sdk);
+    } catch (e) {
+      /* ignore SDK runtime errors */
+    }
+  }
+
+  function sendLoading() {
+    if (!sdk) return;
+    if (loadStarted && !loadSentStart) {
+      loadSentStart = true;
+      call(function (k) {
+        if (k.game && k.game.loadingStart) k.game.loadingStart();
+      });
+    }
+    if (loadStopped && !loadSentStop) {
+      loadSentStop = true;
+      call(function (k) {
+        if (k.game && k.game.loadingStop) k.game.loadingStop();
+      });
+    }
+  }
+
+  function notifyMute() {
+    var m = Platform.muted();
+    for (var i = 0; i < muteListeners.length; i++) {
+      try { muteListeners[i](m); } catch (e) {}
+    }
+  }
+
+  function notifyAd(on) {
+    for (var i = 0; i < adListeners.length; i++) {
+      try { adListeners[i](on); } catch (e) {}
+    }
+  }
+
+  function setupSdk(S) {
+    if (hooked || !S) return;
+    hooked = true;
+    sdk = S;
+    call(function (k) {
+      var apply = function (st) {
+        platformMute = !!(st && st.muteAudio);
+        notifyMute();
+      };
+      if (k.game && k.game.settings) apply(k.game.settings);
+      if (k.game && k.game.addSettingsChangeListener) k.game.addSettingsChangeListener(apply);
+    });
+    flush(false);
+    sendLoading();
+    syncAdPlaying();
+  }
+
+  function flush(immediateStop) {
+    clearTimeout(sendTimer);
+    sendTimer = null;
+    if (!sdk || sentPlaying === wantPlaying) return;
+    var now = Date.now();
+    var last = wantPlaying ? sentStartAt : sentStopAt;
+    var wait = (immediateStop && !wantPlaying) ? 0 : (1100 - (now - last));
+    if (wait > 0) {
+      sendTimer = setTimeout(function () { flush(false); }, wait);
+      return;
+    }
+    sentPlaying = wantPlaying;
+    if (wantPlaying) sentStartAt = now;
+    else sentStopAt = now;
+    call(function (k) {
+      if (!k.game) return;
+      if (wantPlaying && k.game.gameplayStart) k.game.gameplayStart();
+      else if (!wantPlaying && k.game.gameplayStop) k.game.gameplayStop();
+    });
+  }
+
+  function syncAdPlaying() {
+    var nowAd = !!(sdk && sdk.ad && sdk.ad.isAdPlaying);
+    if (nowAd !== lastAdPlaying) {
+      lastAdPlaying = nowAd;
+      adMuted = nowAd;
+      if (nowAd) flush(true);
+      notifyMute();
+      notifyAd(nowAd);
+    }
+  }
+
+  var Platform = {
+    init: function () {
+      var S = window.CrazyGames && window.CrazyGames.SDK;
+      if (!S || !S.init) return Promise.resolve(false);
+      var started;
+      try {
+        started = Promise.resolve(S.init()).then(function () { setupSdk(S); });
+      } catch (e) {
+        started = Promise.resolve();
+      }
+      return Promise.race([
+        started.catch(function () {}),
+        new Promise(function (resolve) { setTimeout(resolve, 2500); })
+      ]).then(function () {
+        if (!hooked && window.CrazyGames && window.CrazyGames.SDK) setupSdk(window.CrazyGames.SDK);
+        return !!sdk;
+      });
+    },
+    loading: function (on) {
+      if (on) loadStarted = true;
+      else loadStopped = true;
+      sendLoading();
+    },
+    gameplay: function (on) {
+      wantPlaying = !!on;
+      flush(false);
+    },
+    flushStop: function () {
+      if (wantPlaying || sentPlaying) {
+        wantPlaying = false;
+        flush(true);
+      }
+    },
+    happytime: function () {
+      var n = Date.now();
+      if (n - (this._ht || 0) < 1500) return;
+      this._ht = n;
+      call(function (k) {
+        if (k.game && k.game.happytime) k.game.happytime();
+      });
+    },
+    showAd: function (type, cb) {
+      cb = cb || {};
+      if (!sdk || !sdk.ad || !sdk.ad.requestAd) {
+        if (cb.adError) cb.adError(new Error('SDK ad unavailable'));
+        else if (cb.adFinished) cb.adFinished();
+        return;
+      }
+      try {
+        sdk.ad.requestAd(type || 'midgame', {
+          adStarted: function () {
+            adMuted = true;
+            lastAdPlaying = true;
+            Platform.flushStop();
+            notifyMute();
+            notifyAd(true);
+            if (cb.adStarted) cb.adStarted();
+          },
+          adFinished: function () {
+            adMuted = false;
+            lastAdPlaying = false;
+            notifyMute();
+            notifyAd(false);
+            if (cb.adFinished) cb.adFinished();
+          },
+          adError: function (err) {
+            adMuted = false;
+            lastAdPlaying = false;
+            notifyMute();
+            notifyAd(false);
+            if (cb.adError) cb.adError(err);
+            else if (cb.adFinished) cb.adFinished();
+          }
+        });
+      } catch (e) {
+        adMuted = false;
+        lastAdPlaying = false;
+        notifyMute();
+        notifyAd(false);
+        if (cb.adError) cb.adError(e);
+        else if (cb.adFinished) cb.adFinished();
+      }
+    },
+    muted: function () {
+      return !!(platformMute || adMuted || (sdk && sdk.ad && sdk.ad.isAdPlaying));
+    },
+    adActive: function () {
+      return !!(adMuted || (sdk && sdk.ad && sdk.ad.isAdPlaying));
+    },
+    hasSdk: function () {
+      return !!sdk;
+    },
+    onMute: function (fn) { muteListeners.push(fn); },
+    onAd: function (fn) { adListeners.push(fn); },
+    load: function (key) {
+      if (lsOk) {
+        try { return window.localStorage.getItem(key); }
+        catch (e) { lsOk = false; }
+      }
+      if (ssOk) {
+        try { return window.sessionStorage.getItem(key); }
+        catch (e) { ssOk = false; }
+      }
+      return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : null;
+    },
+    save: function (key, value) {
+      var str = String(value);
+      if (lsOk) {
+        try { window.localStorage.setItem(key, str); return true; }
+        catch (e) { lsOk = false; }
+      }
+      if (ssOk) {
+        try { window.sessionStorage.setItem(key, str); return true; }
+        catch (e) { ssOk = false; }
+      }
+      memStore[key] = str;
+      return false;
+    },
+    remove: function (key) {
+      if (lsOk) {
+        try { window.localStorage.removeItem(key); }
+        catch (e) { lsOk = false; }
+      }
+      if (ssOk) {
+        try { window.sessionStorage.removeItem(key); }
+        catch (e) { ssOk = false; }
+      }
+      delete memStore[key];
+    },
+    loop: function (step, draw, onSlow, onAway) {
+      var last = performance.now();
+      var on = true;
+      function frame(now) {
+        if (!on) return;
+        requestAnimationFrame(frame);
+        syncAdPlaying();
+        var el = (now - last) / 1000;
+        last = now;
+        if (el <= 0) return;
+        if (el > 5) {
+          if (onAway) onAway(el);
+          el = 0.016;
+        }
+        if (el > 0.1) {
+          if (onSlow) onSlow(el - 0.1);
+          el = 0.1;
+        }
+        step(el);
+        draw();
+      }
+      requestAnimationFrame(frame);
+      return function () { on = false; };
+    }
+  };
+  window.Platform = Platform;
+})();
+
+</script>
+  
+<script type="module">
+(async function(){
+  const B = {"order":[["yard.mjs","export const width = 960;\nexport const height = 620;\n\nexport const materials = [\n  { key: 'steel', color: '#8dbeed', shade: '#41679c', value: 45 },\n  { key: 'drums', color: '#edaf62', shade: '#a85632', value: 65 },\n  { key: 'appliances', color: '#a9d99e', shade: '#527c58', value: 85 },\n];\n\nexport const shifts = [\n  { count: 24 },\n  { count: 36 },\n  { count: 56 },\n];\n\nexport const upgrades = [\n  { range: 62, capacity: 4 },\n  { range: 102, capacity: 8, cost: 350 },\n  { range: 153, capacity: 13, cost: 1800 },\n];\n\nexport const bay = { x: 752, y: 46, w: 174, h: 161, gap: 23 };\n\nexport function bayAt(x, y) {\n  if (x < bay.x || x > bay.x + bay.w) return -1;\n  const row = Math.floor((y - bay.y) / (bay.h + bay.gap));\n  return row >= 0 && row < materials.length && y <= bay.y + row * (bay.h + bay.gap) + bay.h ? row : -1;\n}\n\nconst clamp = (n, min, max) => Math.min(max, Math.max(min, n));\n\nexport function makeShift(level) {\n  let seed = 5981 + level * 79;\n  function random() {\n    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;\n    return seed / 4294967296;\n  }\n  const count = shifts[level].count;\n  const spread = level === 0 ? 77 : level === 1 ? 111 : 129;\n  const centers = [[290, 155], [518, 174], [426, 434]];\n  return Array.from({ length: count }, (_, i) => {\n    const pile = i % 3;\n    const kind = random() < 0.74 ? pile : (pile + 1 + Math.floor(random() * 2)) % 3;\n    const [cx, cy] = centers[pile];\n    const rare = level === 2 && i === count - 1;\n    const angle = i * 2.39996;\n    const radius = 18 + Math.sqrt(Math.floor(i / 3)) * spread / 4.35;\n    return {\n      id: i,\n      kind: rare ? 2 : kind,\n      rare,\n      x: cx + Math.cos(angle) * radius,\n      y: cy + Math.sin(angle) * radius,\n      vx: 0,\n      vy: 0,\n      rotation: random() * Math.PI * 2,\n      held: false,\n      delivered: false,\n    };\n  });\n}\n\nexport function newRun() {\n  return {\n    level: 0,\n    cash: 0,\n    power: 0,\n    best: 0,\n    finished: false,\n    pulseCooldown: 0,\n    pulseBoost: 0,\n    items: makeShift(0),\n    car: { x: 138, y: 310, heading: 0 },\n  };\n}\n\nexport function nextShift(run) {\n  if (!run.items.every((item) => item.delivered)) return false;\n  if (run.level === shifts.length - 1) {\n    run.finished = true;\n  } else {\n    run.level++;\n    run.items = makeShift(run.level);\n    run.car = { x: 138, y: 310, heading: 0 };\n  }\n  return true;\n}\n\nexport function improve(run) {\n  const next = upgrades[run.power + 1];\n  if (!next || run.cash < next.cost) return false;\n  run.cash -= next.cost;\n  run.power++;\n  return true;\n}\n\nexport function triggerPulse(run) {\n  if ((run.pulseCooldown ?? 0) > 0) return { ok: false, cooldown: run.pulseCooldown };\n  const spec = upgrades[run.power];\n  const radius = spec.range * 1.85;\n  run.pulseCooldown = 4.0;\n  run.pulseBoost = 2.0;\n  let pulled = 0;\n  for (const item of run.items) {\n    if (item.delivered || item.held) continue;\n    const dx = run.car.x - item.x;\n    const dy = run.car.y - item.y;\n    const dist = Math.hypot(dx, dy);\n    if (dist > 0.01 && dist <= radius) {\n      const strength = 380 + (1 - dist / radius) * 260;\n      item.vx += (dx / dist) * strength;\n      item.vy += (dy / dist) * strength;\n      pulled++;\n    }\n  }\n  return { ok: true, radius, pulled };\n}\n\nexport function step(run, dt, x, y, active, onSnap) {\n  run.pulseCooldown = Math.max(0, (run.pulseCooldown ?? 0) - dt);\n  run.pulseBoost = Math.max(0, (run.pulseBoost ?? 0) - dt);\n  const boostMult = run.pulseBoost > 0 ? 1.24 : 1;\n  const car = run.car;\n  const magnitude = Math.hypot(x, y);\n  if (magnitude) {\n    const velocity = Math.min(magnitude, 1) * 278 * boostMult * dt;\n    const targetHeading = Math.atan2(y, x);\n    const diff = Math.atan2(Math.sin(targetHeading - car.heading), Math.cos(targetHeading - car.heading));\n    car.heading += diff * (1 - Math.exp(-dt * 15));\n    car.x = clamp(car.x + (x / magnitude) * velocity, 47, width - 47);\n    car.y = clamp(car.y + (y / magnitude) * velocity, 47, height - 47);\n  }\n  const spec = upgrades[run.power];\n  const effRange = spec.range * (run.pulseBoost > 0 ? 1.45 : 1);\n  const loose = run.items.filter((item) => !item.delivered && !item.held);\n  const attached = run.items.filter((item) => item.held);\n  let added = 0;\n  if (active && attached.length < spec.capacity) {\n    const near = loose\n      .filter((item) => Math.hypot(car.x - item.x, car.y - item.y) < effRange)\n      .sort((a, b) => Math.hypot(car.x - a.x, car.y - a.y) - Math.hypot(car.x - b.x, car.y - b.y));\n    for (const item of near.slice(0, spec.capacity - attached.length)) {\n      item.held = true;\n      attached.push(item);\n      added++;\n      onSnap?.(item);\n    }\n  }\n  if (active) {\n    const outer = effRange * 1.35;\n    for (const item of loose) {\n      if (item.held) continue;\n      const dx = car.x - item.x;\n      const dy = car.y - item.y;\n      const dist = Math.hypot(dx, dy);\n      if (dist > 6 && dist < outer) {\n        const pull = (1 - dist / outer) * 320 * dt;\n        item.vx += (dx / dist) * pull;\n        item.vy += (dy / dist) * pull;\n      }\n    }\n  }\n  for (const item of loose) {\n    if (item.held) continue;\n    item.x = clamp(item.x + item.vx * dt, 39, width - 42);\n    item.y = clamp(item.y + item.vy * dt, 39, height - 42);\n    item.vx *= Math.exp(-dt * 4.7);\n    item.vy *= Math.exp(-dt * 4.7);\n  }\n  attached.forEach((item, i) => {\n    const angle = car.heading + i * 2.39996;\n    const ring = 40 + Math.floor(i / 6) * 20;\n    const factor = 1 - Math.exp(-dt * 17);\n    item.x += (car.x + Math.cos(angle) * ring - item.x) * factor;\n    item.y += (car.y + Math.sin(angle) * ring - item.y) * factor;\n    item.rotation += dt * (1.2 + (i % 3) * 0.45);\n  });\n  return added;\n}\n\nexport function drop(run, deliver = true) {\n  const bayIndex = deliver ? bayAt(run.car.x, run.car.y) : -1;\n  const holding = run.items.filter((item) => item.held);\n  let accepted = 0;\n  let rejected = 0;\n  let income = 0;\n  let rare = false;\n  holding.forEach((item, i) => {\n    item.held = false;\n    if (item.kind === bayIndex) {\n      item.delivered = true;\n      income += item.rare ? 650 : materials[item.kind].value;\n      accepted++;\n      rare ||= item.rare;\n    } else {\n      if (bayIndex !== -1) {\n        item.x = bay.x - 42 - (i % 3) * 28;\n        item.y = clamp(run.car.y + (i - 2) * 29, 48, height - 48);\n        rejected++;\n      }\n      item.vx = (item.x - run.car.x) * 0.7;\n      item.vy = (item.y - run.car.y) * 0.7;\n    }\n  });\n  const bonus = accepted > 1 ? accepted * (accepted - 1) * 6 : 0;\n  run.cash += income + bonus;\n  const prevBest = run.best;\n  run.best = Math.max(run.best, accepted);\n  return {\n    accepted,\n    rejected,\n    income,\n    bonus,\n    rare,\n    newRecord: accepted > prevBest && accepted >= 3,\n    complete: run.items.every((item) => item.delivered),\n  };\n}\n"],["draw.mjs","import { bay, bayAt, height, materials, upgrades, width } from './yard.mjs';\n\nconst FONT_STACK = '\"Segoe UI\", \"Yu Gothic UI\", Meiryo, system-ui, sans-serif';\n\nexport function makeRenderer(canvas, initialStrings) {\n  const ctx = canvas.getContext('2d');\n  let strings = initialStrings || {\n    materials: ['Steel', 'Drums', 'Appliances'],\n    canvasZoneWatermark: 'SCRAP YARD // RECOVERY ZONE',\n    canvasDropBay: 'DROP BAY',\n  };\n\n  // --- Offscreen background: metal grating floor & recovery bays ---\n  const ground = document.createElement('canvas');\n  ground.width = width;\n  ground.height = height;\n  const base = ground.getContext('2d');\n\n  function makeRng(seed) {\n    let s = seed >>> 0;\n    return () => {\n      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;\n      return s / 4294967296;\n    };\n  }\n\n  function buildGround() {\n    const rng = makeRng(20261215);\n    base.clearRect(0, 0, width, height);\n\n    base.fillStyle = '#181e22';\n    base.fillRect(0, 0, width, height);\n\n    base.fillStyle = '#2b3237';\n    base.beginPath();\n    base.roundRect(14, 14, width - 28, height - 28, 14);\n    base.fill();\n\n    const tile = document.createElement('canvas');\n    tile.width = 32;\n    tile.height = 32;\n    const tCtx = tile.getContext('2d');\n    tCtx.fillStyle = '#1e252a';\n    tCtx.fillRect(0, 0, 32, 32);\n    tCtx.fillStyle = '#111619';\n    for (let gy = 2; gy < 32; gy += 8) {\n      for (let gx = 2; gx < 32; gx += 8) {\n        tCtx.fillRect(gx, gy, 5, 5);\n      }\n    }\n    tCtx.strokeStyle = 'rgba(150, 178, 198, 0.14)';\n    tCtx.lineWidth = 1;\n    for (let p = 0; p < 32; p += 8) {\n      tCtx.beginPath();\n      tCtx.moveTo(0, p + 0.5);\n      tCtx.lineTo(32, p + 0.5);\n      tCtx.moveTo(p + 0.5, 0);\n      tCtx.lineTo(p + 0.5, 32);\n      tCtx.stroke();\n    }\n    tCtx.fillStyle = 'rgba(210, 228, 242, 0.08)';\n    tCtx.fillRect(1, 1, 2, 1);\n    tCtx.fillRect(17, 17, 2, 1);\n\n    const gratingPat = base.createPattern(tile, 'repeat');\n\n    const floorX = 48;\n    const floorY = 48;\n    const floorW = 668;\n    const floorH = height - 96;\n    base.save();\n    base.beginPath();\n    base.roundRect(floorX, floorY, floorW, floorH, 10);\n    base.clip();\n    base.fillStyle = gratingPat;\n    base.fillRect(floorX, floorY, floorW, floorH);\n\n    base.strokeStyle = 'rgba(10, 14, 17, 0.65)';\n    base.lineWidth = 2;\n    for (let px = floorX + 96; px < floorX + floorW; px += 96) {\n      base.beginPath();\n      base.moveTo(px, floorY);\n      base.lineTo(px, floorY + floorH);\n      base.stroke();\n    }\n    for (let py = floorY + 96; py < floorY + floorH; py += 96) {\n      base.beginPath();\n      base.moveTo(floorX, py);\n      base.lineTo(floorX + floorW, py);\n      base.stroke();\n    }\n    base.fillStyle = 'rgba(168, 186, 198, 0.25)';\n    for (let py = floorY + 8; py < floorY + floorH; py += 96) {\n      for (let px = floorX + 8; px < floorX + floorW; px += 96) {\n        base.beginPath();\n        base.arc(px, py, 2.2, 0, Math.PI * 2);\n        base.fill();\n      }\n    }\n\n    const floorGlow = base.createRadialGradient(380, 300, 40, 380, 300, 420);\n    floorGlow.addColorStop(0, 'rgba(130, 170, 200, 0.11)');\n    floorGlow.addColorStop(1, 'rgba(8, 12, 15, 0.34)');\n    base.fillStyle = floorGlow;\n    base.fillRect(floorX, floorY, floorW, floorH);\n\n    for (let i = 0; i < 34; i++) {\n      const ox = floorX + 24 + rng() * (floorW - 48);\n      const oy = floorY + 24 + rng() * (floorH - 48);\n      const rx = 8 + rng() * 28;\n      const ry = 5 + rng() * 14;\n      base.fillStyle = i % 3 === 0 ? 'rgba(110, 62, 24, 0.14)' : 'rgba(9, 12, 14, 0.22)';\n      base.beginPath();\n      base.ellipse(ox, oy, rx, ry, rng() * Math.PI, 0, Math.PI * 2);\n      base.fill();\n    }\n\n    for (const [cx, cy] of [[290, 155], [518, 174], [426, 434]]) {\n      base.strokeStyle = 'rgba(232, 184, 72, 0.24)';\n      base.lineWidth = 2.5;\n      base.setLineDash([10, 8]);\n      base.beginPath();\n      base.ellipse(cx, cy, 98, 76, 0, 0, Math.PI * 2);\n      base.stroke();\n      base.setLineDash([]);\n      base.strokeStyle = 'rgba(232, 184, 72, 0.10)';\n      base.lineWidth = 1;\n      base.beginPath();\n      base.ellipse(cx, cy, 74, 56, 0, 0, Math.PI * 2);\n      base.stroke();\n    }\n\n    for (let y = 78; y < height - 78; y += 44) {\n      base.fillStyle = 'rgba(235, 192, 86, 0.45)';\n      base.fillRect(694, y, 5, 22);\n    }\n    base.fillStyle = 'rgba(220, 200, 150, 0.20)';\n    base.font = `800 17px ${FONT_STACK}`;\n    base.textAlign = 'left';\n    base.fillText(strings.canvasZoneWatermark, 66, 546);\n    base.restore();\n\n    base.strokeStyle = '#47545d';\n    base.lineWidth = 2;\n    base.beginPath();\n    base.roundRect(floorX, floorY, floorW, floorH, 10);\n    base.stroke();\n\n    function drawHazardStrip(x, y, w, h) {\n      base.save();\n      base.beginPath();\n      base.roundRect(x, y, w, h, 4);\n      base.clip();\n      base.fillStyle = '#1b1f22';\n      base.fillRect(x, y, w, h);\n      base.fillStyle = '#d99e2b';\n      for (let sx = x - h; sx < x + w + h; sx += 26) {\n        base.beginPath();\n        base.moveTo(sx, y);\n        base.lineTo(sx + 13, y);\n        base.lineTo(sx + 13 - h, y + h);\n        base.lineTo(sx - h, y + h);\n        base.closePath();\n        base.fill();\n      }\n      base.restore();\n    }\n    drawHazardStrip(34, 22, width - 68, 14);\n    drawHazardStrip(34, height - 36, width - 68, 14);\n\n    for (const vy of [92, 472]) {\n      base.fillStyle = '#252c31';\n      base.beginPath();\n      base.roundRect(22, vy, 20, 56, 4);\n      base.fill();\n      base.fillStyle = '#d49a35';\n      for (let n = 0; n < 4; n++) base.fillRect(25, vy + 8 + n * 12, 14, 5);\n    }\n\n    for (const [i, m] of materials.entries()) {\n      const y = bay.y + i * (bay.h + bay.gap);\n      base.fillStyle = 'rgba(0, 0, 0, 0.45)';\n      base.beginPath();\n      base.roundRect(bay.x - 4, y + 4, bay.w + 8, bay.h, 12);\n      base.fill();\n\n      base.fillStyle = '#2e383f';\n      base.beginPath();\n      base.roundRect(bay.x, y, bay.w, bay.h, 10);\n      base.fill();\n      base.strokeStyle = m.shade;\n      base.lineWidth = 2.5;\n      base.stroke();\n\n      base.save();\n      base.beginPath();\n      base.roundRect(bay.x + 8, y + 8, bay.w - 16, bay.h - 16, 7);\n      base.clip();\n      base.fillStyle = '#141b1f';\n      base.fillRect(bay.x + 8, y + 8, bay.w - 16, bay.h - 16);\n      base.fillStyle = gratingPat;\n      base.globalAlpha = 0.55;\n      base.fillRect(bay.x + 8, y + 8, bay.w - 16, bay.h - 16);\n      base.globalAlpha = 1;\n      base.fillStyle = m.color;\n      base.fillRect(bay.x + 14, y + 12, bay.w - 28, 4);\n      base.fillRect(bay.x + 14, y + bay.h - 16, bay.w - 28, 4);\n      base.restore();\n\n      base.fillStyle = '#8aa0ad';\n      for (const rx of [bay.x + 12, bay.x + bay.w - 12]) {\n        for (const ry of [y + 12, y + bay.h - 12]) {\n          base.beginPath();\n          base.arc(rx, ry, 2.3, 0, Math.PI * 2);\n          base.fill();\n        }\n      }\n\n      const bayTitle = strings.materials[i] || '';\n      base.textAlign = 'center';\n      base.fillStyle = m.color;\n      const fontSize = bayTitle.length > 7 ? 20 : 23;\n      base.font = `850 ${fontSize}px ${FONT_STACK}`;\n      base.fillText(bayTitle, bay.x + bay.w / 2, y + 54);\n      base.fillStyle = '#c5d2d8';\n      base.font = `700 12.5px ${FONT_STACK}`;\n      base.fillText(strings.canvasDropBay, bay.x + bay.w / 2, y + 78);\n\n      base.strokeStyle = m.color;\n      base.lineWidth = 2.5;\n      for (let n = 0; n < 3; n++) {\n        const cx = bay.x + 56 + n * 31;\n        base.beginPath();\n        base.moveTo(cx - 7, y + 106);\n        base.lineTo(cx, y + 115);\n        base.lineTo(cx + 7, y + 106);\n        base.stroke();\n      }\n    }\n  }\n\n  buildGround();\n\n  function setStrings(nextStrings) {\n    strings = nextStrings;\n    buildGround();\n  }\n\n  const sparks = [];\n  const shockwaves = [];\n  const popups = [];\n  const exhausts = [];\n  let craneAngle = 0;\n  let clock = 0;\n  let shake = 0;\n  let lastCarX = 138;\n  let lastCarY = 310;\n  let exhaustTimer = 0;\n\n  function addShake(amount) {\n    shake = Math.min(12, Math.max(shake, amount));\n  }\n\n  function spawnSnapSparks(x, y, count = 10) {\n    for (let i = 0; i < count && sparks.length < 220; i++) {\n      const a = Math.random() * Math.PI * 2;\n      const spd = 65 + Math.random() * 145;\n      sparks.push({\n        x,\n        y,\n        vx: Math.cos(a) * spd,\n        vy: Math.sin(a) * spd,\n        life: 0,\n        dur: 0.24 + Math.random() * 0.16,\n        size: 1.8 + Math.random() * 2.2,\n        color: i % 3 === 0 ? '#ffffff' : '#58ecff',\n      });\n    }\n  }\n\n  function spawnPulseWave(x, y, radius) {\n    shockwaves.push({ x, y, maxR: radius, life: 0, dur: 0.42, color: '#4eeeff', width: 4.5 });\n    shockwaves.push({ x, y, maxR: radius * 0.72, life: 0, dur: 0.30, color: '#ffffff', width: 2.2 });\n    spawnSnapSparks(x, y, 28);\n    addShake(6.5);\n  }\n\n  function spawnComboExplosion(x, y, count, colorHex = '#ffd859', isRare = false) {\n    const scale = Math.min(2.0, 0.75 + count * 0.16 + (isRare ? 0.6 : 0));\n    shockwaves.push({ x, y, maxR: 58 * scale, life: 0, dur: 0.45, color: colorHex, width: 4.0 });\n    shockwaves.push({ x, y, maxR: 84 * scale, life: 0, dur: 0.56, color: '#ffe88a', width: 2.4 });\n    const sparkCount = Math.min(44, 14 + count * 4 + (isRare ? 16 : 0));\n    for (let i = 0; i < sparkCount && sparks.length < 240; i++) {\n      const a = Math.random() * Math.PI * 2;\n      const spd = (80 + Math.random() * 190) * Math.min(1.4, 0.8 + count * 0.08);\n      sparks.push({\n        x,\n        y,\n        vx: Math.cos(a) * spd,\n        vy: Math.sin(a) * spd,\n        life: 0,\n        dur: 0.34 + Math.random() * 0.26,\n        size: 2.2 + Math.random() * 2.8,\n        color: i % 3 === 0 ? '#fff6bd' : i % 2 === 0 ? '#ffcf48' : colorHex,\n      });\n    }\n    if (count >= 2 || isRare) addShake(Math.min(9, 2.5 + count * 0.75 + (isRare ? 4 : 0)));\n  }\n\n  function score(x, y, label, sublabel = '', big = false, color = '#ffe985') {\n    popups.push({ x, y, label, sublabel, big, color, life: 0, dur: big ? 1.25 : 0.95 });\n  }\n\n  function drawGear(cx, cy, outerR, teeth, color, shade) {\n    const innerR = outerR * 0.77;\n    const step = (Math.PI * 2) / teeth;\n    ctx.beginPath();\n    for (let i = 0; i < teeth; i++) {\n      const a0 = i * step;\n      const a1 = a0 + step * 0.20;\n      const a2 = a0 + step * 0.34;\n      const a3 = a0 + step * 0.62;\n      const a4 = a0 + step * 0.76;\n      const pts = [\n        [cx + Math.cos(a0) * innerR, cy + Math.sin(a0) * innerR],\n        [cx + Math.cos(a1) * innerR, cy + Math.sin(a1) * innerR],\n        [cx + Math.cos(a2) * outerR, cy + Math.sin(a2) * outerR],\n        [cx + Math.cos(a3) * outerR, cy + Math.sin(a3) * outerR],\n        [cx + Math.cos(a4) * innerR, cy + Math.sin(a4) * innerR],\n      ];\n      if (i === 0) ctx.moveTo(pts[0][0], pts[0][1]);\n      else ctx.lineTo(pts[0][0], pts[0][1]);\n      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);\n    }\n    ctx.closePath();\n    const grad = ctx.createLinearGradient(cx - outerR, cy - outerR, cx + outerR, cy + outerR);\n    grad.addColorStop(0, color);\n    grad.addColorStop(1, shade);\n    ctx.fillStyle = grad;\n    ctx.fill();\n    ctx.strokeStyle = '#1b2633';\n    ctx.lineWidth = 1.6;\n    ctx.stroke();\n\n    ctx.fillStyle = '#202b36';\n    ctx.beginPath();\n    ctx.arc(cx, cy, outerR * 0.50, 0, Math.PI * 2);\n    ctx.fill();\n    ctx.strokeStyle = color;\n    ctx.lineWidth = 2.6;\n    for (let s = 0; s < 2; s++) {\n      const sa = (s * Math.PI) / 2;\n      ctx.beginPath();\n      ctx.moveTo(cx - Math.cos(sa) * outerR * 0.50, cy - Math.sin(sa) * outerR * 0.50);\n      ctx.lineTo(cx + Math.cos(sa) * outerR * 0.50, cy + Math.sin(sa) * outerR * 0.50);\n      ctx.stroke();\n    }\n    ctx.fillStyle = shade;\n    ctx.beginPath();\n    ctx.arc(cx, cy, outerR * 0.24, 0, Math.PI * 2);\n    ctx.fill();\n    ctx.fillStyle = '#12181d';\n    ctx.beginPath();\n    ctx.arc(cx, cy, outerR * 0.11, 0, Math.PI * 2);\n    ctx.fill();\n  }\n\n  function drawPiece(item) {\n    const m = materials[item.kind];\n    const x = item.x;\n    const y = item.y;\n    const lift = item.held ? 6 : 0;\n\n    ctx.fillStyle = item.held ? 'rgba(6, 12, 18, 0.52)' : 'rgba(6, 10, 12, 0.45)';\n    ctx.beginPath();\n    ctx.ellipse(x + 4, y + 7, item.rare ? 22 : 16, item.rare ? 13 : 10, 0, 0, Math.PI * 2);\n    ctx.fill();\n\n    ctx.save();\n    ctx.translate(x, y - lift);\n    ctx.rotate(item.rotation);\n\n    if (item.rare) {\n      const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, 28);\n      aura.addColorStop(0, 'rgba(255, 215, 86, 0.42)');\n      aura.addColorStop(1, 'rgba(255, 215, 86, 0)');\n      ctx.fillStyle = aura;\n      ctx.beginPath();\n      ctx.arc(0, 0, 28, 0, Math.PI * 2);\n      ctx.fill();\n\n      ctx.fillStyle = '#1d2226';\n      ctx.beginPath();\n      ctx.roundRect(-21, -16, 42, 32, 5);\n      ctx.fill();\n      const goldGrad = ctx.createLinearGradient(-20, -15, 20, 15);\n      goldGrad.addColorStop(0, '#ffe188');\n      goldGrad.addColorStop(0.5, '#d6a037');\n      goldGrad.addColorStop(1, '#8c5e14');\n      ctx.fillStyle = goldGrad;\n      ctx.beginPath();\n      ctx.roundRect(-19, -14, 38, 28, 4);\n      ctx.fill();\n      ctx.fillStyle = '#384147';\n      ctx.beginPath();\n      ctx.roundRect(-14, -10, 28, 20, 3);\n      ctx.fill();\n      ctx.fillStyle = '#ffe599';\n      ctx.fillRect(-17, -9, 3, 5);\n      ctx.fillRect(-17, 4, 3, 5);\n      ctx.beginPath();\n      ctx.arc(-6, -3, 3.5, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.strokeStyle = '#ffdf78';\n      ctx.lineWidth = 2;\n      ctx.beginPath();\n      ctx.arc(5, 0, 6.5, 0, Math.PI * 2);\n      ctx.stroke();\n      for (let k = 0; k < 3; k++) {\n        const ka = (k * Math.PI * 2) / 3 + clock * 0.4;\n        ctx.beginPath();\n        ctx.moveTo(5, 0);\n        ctx.lineTo(5 + Math.cos(ka) * 6.5, Math.sin(ka) * 6.5);\n        ctx.stroke();\n      }\n    } else if (item.kind === 0) {\n      if (item.id % 2 === 0) {\n        drawGear(0, 0, 15, 8, m.color, m.shade);\n      } else {\n        ctx.fillStyle = '#253342';\n        ctx.beginPath();\n        ctx.roundRect(-17, -10, 34, 20, 2);\n        ctx.fill();\n        const beamGrad = ctx.createLinearGradient(0, -10, 0, 10);\n        beamGrad.addColorStop(0, '#b9dcf9');\n        beamGrad.addColorStop(0.28, m.color);\n        beamGrad.addColorStop(0.32, '#2d4666');\n        beamGrad.addColorStop(0.68, '#2d4666');\n        beamGrad.addColorStop(0.72, m.shade);\n        beamGrad.addColorStop(1, '#2d4666');\n        ctx.fillStyle = beamGrad;\n        ctx.fillRect(-16, -9, 32, 18);\n        ctx.fillStyle = '#1b2b3d';\n        ctx.fillRect(-14, -3, 28, 6);\n        ctx.fillStyle = '#d4ebff';\n        for (const bx of [-12, -7, 7, 12]) {\n          for (const by of [-6.5, 6.5]) {\n            ctx.beginPath();\n            ctx.arc(bx, by, 1.3, 0, Math.PI * 2);\n            ctx.fill();\n          }\n        }\n      }\n    } else if (item.kind === 1) {\n      const drumGrad = ctx.createLinearGradient(-11, 0, 11, 0);\n      drumGrad.addColorStop(0, '#6e3218');\n      drumGrad.addColorStop(0.32, '#f0ad5e');\n      drumGrad.addColorStop(0.68, '#c76c34');\n      drumGrad.addColorStop(1, '#5d2814');\n      ctx.fillStyle = '#2b1912';\n      ctx.beginPath();\n      ctx.roundRect(-11.5, -13.5, 23, 27, 4);\n      ctx.fill();\n      ctx.fillStyle = drumGrad;\n      ctx.beginPath();\n      ctx.roundRect(-10, -12, 20, 24, 3);\n      ctx.fill();\n      ctx.fillStyle = '#f6c37d';\n      ctx.beginPath();\n      ctx.ellipse(0, -10, 9.5, 4, 0, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.fillStyle = '#3c251a';\n      ctx.beginPath();\n      ctx.arc(-4, -10, 1.8, 0, Math.PI * 2);\n      ctx.arc(4.5, -10, 1.3, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.fillStyle = 'rgba(255, 224, 150, 0.35)';\n      ctx.fillRect(-10, -3, 20, 5);\n      ctx.strokeStyle = '#3d1e12';\n      ctx.lineWidth = 1.8;\n      for (const ry of [-4, 4]) {\n        ctx.beginPath();\n        ctx.moveTo(-10, ry);\n        ctx.lineTo(10, ry);\n        ctx.stroke();\n      }\n    } else {\n      ctx.strokeStyle = '#1f2623';\n      ctx.lineWidth = 2;\n      ctx.beginPath();\n      ctx.moveTo(10, 5);\n      ctx.quadraticCurveTo(17, 9, 14, 15);\n      ctx.stroke();\n\n      ctx.fillStyle = '#222d26';\n      ctx.beginPath();\n      ctx.roundRect(-13, -12, 26, 24, 4);\n      ctx.fill();\n      const appGrad = ctx.createLinearGradient(-12, -11, 12, 11);\n      appGrad.addColorStop(0, '#bfe8b2');\n      appGrad.addColorStop(1, m.shade);\n      ctx.fillStyle = appGrad;\n      ctx.beginPath();\n      ctx.roundRect(-12, -11, 24, 22, 3);\n      ctx.fill();\n      ctx.fillStyle = '#203235';\n      ctx.beginPath();\n      ctx.roundRect(-9, -8, 14, 12, 2);\n      ctx.fill();\n      ctx.strokeStyle = 'rgba(180, 240, 235, 0.45)';\n      ctx.lineWidth = 1.2;\n      ctx.beginPath();\n      ctx.moveTo(-7, -6);\n      ctx.lineTo(-2, -2);\n      ctx.moveTo(2, -5);\n      ctx.lineTo(-1, 1);\n      ctx.lineTo(2, 3);\n      ctx.stroke();\n      ctx.fillStyle = '#e7cf7a';\n      ctx.beginPath();\n      ctx.arc(8.5, -5, 2, 0, Math.PI * 2);\n      ctx.arc(8.5, 0.5, 2, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.fillStyle = '#2c3d35';\n      for (let vx = -8; vx <= 8; vx += 3.5) {\n        ctx.fillRect(vx, 6.5, 2, 3);\n      }\n    }\n\n    if (item.held) {\n      ctx.strokeStyle = 'rgba(104, 238, 255, 0.85)';\n      ctx.lineWidth = 1.6;\n      ctx.beginPath();\n      ctx.arc(0, 0, item.rare ? 23 : 18, 0, Math.PI * 2);\n      ctx.stroke();\n    }\n    ctx.restore();\n  }\n\n  function drawElectricArc(x1, y1, x2, y2, seedOffset = 0, intensity = 1) {\n    const dx = x2 - x1;\n    const dy = y2 - y1;\n    const dist = Math.hypot(dx, dy);\n    if (dist < 4) return;\n    const segs = Math.max(4, Math.min(9, Math.floor(dist / 14)));\n    const nx = -dy / dist;\n    const ny = dx / dist;\n    const pts = [[x1, y1]];\n    for (let i = 1; i < segs; i++) {\n      const t = i / segs;\n      const jitter = Math.sin(clock * 46 + i * 7.3 + seedOffset) * (5 + intensity * 4) * Math.sin(t * Math.PI);\n      pts.push([x1 + dx * t + nx * jitter, y1 + dy * t + ny * jitter]);\n    }\n    pts.push([x2, y2]);\n\n    ctx.save();\n    ctx.lineCap = 'round';\n    ctx.lineJoin = 'round';\n    ctx.strokeStyle = `rgba(48, 198, 255, ${0.55 * intensity})`;\n    ctx.lineWidth = 4.2;\n    ctx.beginPath();\n    ctx.moveTo(pts[0][0], pts[0][1]);\n    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);\n    ctx.stroke();\n\n    ctx.strokeStyle = `rgba(225, 252, 255, ${0.92 * intensity})`;\n    ctx.lineWidth = 1.5;\n    ctx.beginPath();\n    ctx.moveTo(pts[0][0], pts[0][1]);\n    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);\n    ctx.stroke();\n    ctx.restore();\n  }\n\n  function drawCraneTruck(run, active, dt) {\n    const { x, y, heading } = run.car;\n    const boost = (run.pulseBoost ?? 0) > 0;\n    const spec = upgrades[run.power];\n    const effRange = spec.range * (boost ? 1.45 : 1);\n\n    const moved = Math.hypot(x - lastCarX, y - lastCarY);\n    lastCarX = x;\n    lastCarY = y;\n    exhaustTimer -= dt;\n    if ((moved > 0.6 || boost) && exhaustTimer <= 0) {\n      exhaustTimer = boost ? 0.04 : 0.09;\n      const bx = x - Math.cos(heading) * 20;\n      const by = y - Math.sin(heading) * 20;\n      exhausts.push({\n        x: bx + (Math.random() - 0.5) * 6,\n        y: by + (Math.random() - 0.5) * 6,\n        vx: -Math.cos(heading) * 22 + (Math.random() - 0.5) * 14,\n        vy: -Math.sin(heading) * 22 + (Math.random() - 0.5) * 14,\n        life: 0,\n        dur: 0.45,\n        r: boost ? 5 : 3.5,\n      });\n    }\n\n    if (active || boost) {\n      const fieldGrad = ctx.createRadialGradient(x, y, 16, x, y, effRange);\n      fieldGrad.addColorStop(0, boost ? 'rgba(84, 240, 255, 0.28)' : 'rgba(60, 210, 255, 0.20)');\n      fieldGrad.addColorStop(0.7, 'rgba(40, 165, 255, 0.08)');\n      fieldGrad.addColorStop(1, 'rgba(30, 140, 255, 0)');\n      ctx.fillStyle = fieldGrad;\n      ctx.beginPath();\n      ctx.arc(x, y, effRange, 0, Math.PI * 2);\n      ctx.fill();\n\n      for (let r = 0; r < 2; r++) {\n        const phase = (clock * (boost ? 1.9 : 1.2) + r * 0.5) % 1;\n        const rad = 24 + phase * (effRange - 24);\n        ctx.strokeStyle = `rgba(110, 238, 255, ${(1 - phase) * (boost ? 0.68 : 0.44)})`;\n        ctx.lineWidth = 2;\n        ctx.beginPath();\n        ctx.arc(x, y, rad, 0, Math.PI * 2);\n        ctx.stroke();\n      }\n\n      ctx.save();\n      ctx.translate(x, y);\n      ctx.rotate(clock * (boost ? 1.6 : 0.8));\n      ctx.strokeStyle = boost ? 'rgba(130, 245, 255, 0.85)' : 'rgba(92, 224, 255, 0.58)';\n      ctx.lineWidth = 2;\n      ctx.setLineDash([12, 9]);\n      ctx.beginPath();\n      ctx.arc(0, 0, effRange, 0, Math.PI * 2);\n      ctx.stroke();\n      ctx.setLineDash([]);\n      ctx.restore();\n    }\n\n    let targetCrane = heading;\n    const heldList = run.items.filter((it) => it.held);\n    if (heldList.length > 0) {\n      const first = heldList[0];\n      targetCrane = Math.atan2(first.y - y, first.x - x);\n    } else if (active) {\n      let best = null;\n      let bestD = effRange * 1.2;\n      for (const it of run.items) {\n        if (it.delivered || it.held) continue;\n        const d = Math.hypot(it.x - x, it.y - y);\n        if (d < bestD) { bestD = d; best = it; }\n      }\n      if (best) targetCrane = Math.atan2(best.y - y, best.x - x);\n    }\n    const diff = Math.atan2(Math.sin(targetCrane - craneAngle), Math.cos(targetCrane - craneAngle));\n    craneAngle += diff * (1 - Math.exp(-dt * 11));\n\n    ctx.save();\n    ctx.translate(x, y);\n    ctx.rotate(heading);\n    for (const ly of [-11, 11]) {\n      const cone = ctx.createLinearGradient(25, ly, 96, ly);\n      cone.addColorStop(0, 'rgba(255, 244, 195, 0.30)');\n      cone.addColorStop(1, 'rgba(255, 244, 195, 0)');\n      ctx.fillStyle = cone;\n      ctx.beginPath();\n      ctx.moveTo(24, ly - 3);\n      ctx.lineTo(96, ly - 17);\n      ctx.lineTo(96, ly + 17);\n      ctx.lineTo(24, ly + 3);\n      ctx.closePath();\n      ctx.fill();\n    }\n\n    ctx.fillStyle = 'rgba(7, 11, 14, 0.56)';\n    ctx.beginPath();\n    ctx.ellipse(3, 4, 33, 23, 0, 0, Math.PI * 2);\n    ctx.fill();\n\n    for (const yy of [-22, 12]) {\n      for (const xx of [-19, 8]) {\n        ctx.fillStyle = '#181c1f';\n        ctx.beginPath();\n        ctx.roundRect(xx, yy, 15, 10, 3);\n        ctx.fill();\n        ctx.fillStyle = '#2f373c';\n        for (let t = 2; t < 13; t += 4) ctx.fillRect(xx + t, yy + 1, 2, 8);\n        ctx.fillStyle = '#6f7e88';\n        ctx.fillRect(xx + 5, yy + 3, 5, 4);\n      }\n    }\n\n    ctx.fillStyle = '#232a2f';\n    ctx.beginPath();\n    ctx.roundRect(-27, -17, 54, 34, 6);\n    ctx.fill();\n\n    ctx.fillStyle = '#d99e2d';\n    ctx.beginPath();\n    ctx.roundRect(21, -15, 7, 30, 2);\n    ctx.fill();\n    ctx.fillStyle = '#1b1f22';\n    for (let sy = -13; sy <= 9; sy += 7) ctx.fillRect(22, sy, 5, 3);\n\n    const bodyGrad = ctx.createLinearGradient(-24, -15, 22, 15);\n    bodyGrad.addColorStop(0, '#9e681c');\n    bodyGrad.addColorStop(0.45, '#e8b343');\n    bodyGrad.addColorStop(1, '#b87d21');\n    ctx.fillStyle = bodyGrad;\n    ctx.beginPath();\n    ctx.roundRect(-24, -15, 46, 30, 5);\n    ctx.fill();\n    ctx.strokeStyle = '#3b2b18';\n    ctx.lineWidth = 1.5;\n    ctx.stroke();\n\n    ctx.strokeStyle = 'rgba(42, 32, 22, 0.55)';\n    ctx.lineWidth = 1;\n    ctx.strokeRect(-20, -12, 20, 24);\n    ctx.fillStyle = 'rgba(255, 240, 190, 0.24)';\n    ctx.fillRect(-16, -13, 24, 2);\n    ctx.fillStyle = 'rgba(65, 45, 25, 0.35)';\n    ctx.fillRect(-14, 9, 12, 2);\n    ctx.fillRect(2, -11, 8, 1.8);\n\n    ctx.fillStyle = '#364147';\n    ctx.beginPath();\n    ctx.roundRect(2, -12, 18, 24, 4);\n    ctx.fill();\n    ctx.fillStyle = '#182b34';\n    ctx.beginPath();\n    ctx.roundRect(10, -10, 8, 20, 2);\n    ctx.fill();\n    ctx.strokeStyle = 'rgba(175, 232, 255, 0.58)';\n    ctx.lineWidth = 1.8;\n    ctx.beginPath();\n    ctx.moveTo(12, -7);\n    ctx.lineTo(16, 1);\n    ctx.stroke();\n    const beaconPulse = 0.5 + 0.5 * Math.sin(clock * 10);\n    ctx.fillStyle = `rgba(255, 178, 52, ${0.65 + beaconPulse * 0.35})`;\n    ctx.beginPath();\n    ctx.arc(6, 0, 3.2, 0, Math.PI * 2);\n    ctx.fill();\n\n    ctx.fillStyle = '#4e5961';\n    for (const ey of [-14, 10]) {\n      ctx.fillRect(-4, ey, 6, 4);\n      ctx.fillStyle = '#171b1e';\n      ctx.beginPath();\n      ctx.arc(-2, ey + 2, 1.5, 0, Math.PI * 2);\n      ctx.fill();\n      ctx.fillStyle = '#4e5961';\n    }\n    ctx.fillStyle = '#fff5bd';\n    ctx.fillRect(23, -12, 3, 4);\n    ctx.fillRect(23, 8, 3, 4);\n    ctx.fillStyle = '#ef4f40';\n    ctx.fillRect(-26, -11, 2.5, 5);\n    ctx.fillRect(-26, 6, 2.5, 5);\n    ctx.restore();\n\n    const turretX = x - Math.cos(heading) * 10;\n    const turretY = y - Math.sin(heading) * 10;\n    const armLen = 30;\n    const magX = turretX + Math.cos(craneAngle) * armLen;\n    const magY = turretY + Math.sin(craneAngle) * armLen;\n\n    ctx.save();\n    ctx.translate(turretX, turretY);\n    ctx.rotate(craneAngle);\n\n    ctx.fillStyle = '#2d363b';\n    ctx.beginPath();\n    ctx.arc(0, 0, 10, 0, Math.PI * 2);\n    ctx.fill();\n    ctx.strokeStyle = '#6f7e88';\n    ctx.lineWidth = 1.6;\n    ctx.stroke();\n\n    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';\n    ctx.fillRect(2, -1, armLen, 7);\n    ctx.fillStyle = '#d99e2d';\n    ctx.beginPath();\n    ctx.roundRect(0, -4.5, armLen, 9, 3);\n    ctx.fill();\n    ctx.strokeStyle = '#33291d';\n    ctx.lineWidth = 1.3;\n    ctx.stroke();\n    ctx.fillStyle = '#2b3238';\n    ctx.fillRect(6, -2, 6, 4);\n    ctx.fillRect(15, -2, 6, 4);\n    ctx.fillStyle = '#b9c9d4';\n    ctx.fillRect(3, -1, 14, 2);\n\n    ctx.translate(armLen, 0);\n    if (active || boost) {\n      const mGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, boost ? 26 : 19);\n      mGlow.addColorStop(0, 'rgba(175, 250, 255, 0.95)');\n      mGlow.addColorStop(0.5, 'rgba(56, 205, 255, 0.55)');\n      mGlow.addColorStop(1, 'rgba(40, 160, 255, 0)');\n      ctx.fillStyle = mGlow;\n      ctx.beginPath();\n      ctx.arc(0, 0, boost ? 26 : 19, 0, Math.PI * 2);\n      ctx.fill();\n    }\n    ctx.fillStyle = '#232b30';\n    ctx.beginPath();\n    ctx.arc(0, 0, 11.5, 0, Math.PI * 2);\n    ctx.fill();\n    ctx.strokeStyle = active || boost ? '#72f0ff' : '#d67836';\n    ctx.lineWidth = 3;\n    ctx.beginPath();\n    ctx.arc(0, 0, 7.6, 0, Math.PI * 2);\n    ctx.stroke();\n    ctx.fillStyle = active || boost ? '#d6fbff' : '#52626d';\n    ctx.beginPath();\n    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);\n    ctx.fill();\n    ctx.restore();\n\n    return { magX, magY };\n  }\n\n  function render(run, active, dt, pointerTarget = null) {\n    clock += dt;\n    ctx.save();\n    if (shake > 0) {\n      shake = Math.max(0, shake - dt * 24);\n      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);\n    }\n\n    ctx.drawImage(ground, 0, 0);\n\n    const dock = bayAt(run.car.x, run.car.y);\n    if (dock >= 0) {\n      const y = bay.y + dock * (bay.h + bay.gap);\n      const pulse = 0.65 + 0.35 * Math.sin(clock * 12);\n      ctx.strokeStyle = materials[dock].color;\n      ctx.lineWidth = 3.5;\n      ctx.globalAlpha = pulse;\n      ctx.beginPath();\n      ctx.roundRect(bay.x + 3, y + 3, bay.w - 6, bay.h - 6, 8);\n      ctx.stroke();\n      ctx.globalAlpha = 1;\n    }\n\n    if (pointerTarget) {\n      ctx.save();\n      ctx.strokeStyle = 'rgba(90, 232, 255, 0.36)';\n      ctx.lineWidth = 2;\n      ctx.setLineDash([6, 6]);\n      ctx.beginPath();\n      ctx.moveTo(run.car.x, run.car.y);\n      ctx.lineTo(pointerTarget.x, pointerTarget.y);\n      ctx.stroke();\n      ctx.setLineDash([]);\n      ctx.beginPath();\n      ctx.arc(pointerTarget.x, pointerTarget.y, 13, 0, Math.PI * 2);\n      ctx.stroke();\n      ctx.restore();\n    }\n\n    for (let i = exhausts.length - 1; i >= 0; i--) {\n      const p = exhausts[i];\n      p.life += dt;\n      if (p.life >= p.dur) { exhausts.splice(i, 1); continue; }\n      p.x += p.vx * dt;\n      p.y += p.vy * dt;\n      const t = p.life / p.dur;\n      ctx.fillStyle = `rgba(170, 182, 190, ${(1 - t) * 0.25})`;\n      ctx.beginPath();\n      ctx.arc(p.x, p.y, p.r + t * 5, 0, Math.PI * 2);\n      ctx.fill();\n    }\n\n    for (const item of run.items) {\n      if (!item.held && !item.delivered) drawPiece(item);\n    }\n\n    const { magX, magY } = drawCraneTruck(run, active, dt);\n\n    const boost = (run.pulseBoost ?? 0) > 0;\n    const effRange = upgrades[run.power].range * (boost ? 1.45 : 1);\n    if (active || boost) {\n      let pullArcs = 0;\n      for (const item of run.items) {\n        if (item.delivered) continue;\n        if (item.held) {\n          drawElectricArc(magX, magY, item.x, item.y, item.id * 1.7, boost ? 1.1 : 0.85);\n        } else if (active && pullArcs < 5 && Math.hypot(item.x - run.car.x, item.y - run.car.y) < effRange * 1.2) {\n          drawElectricArc(magX, magY, item.x, item.y, item.id * 2.3, 0.55);\n          pullArcs++;\n        }\n      }\n    }\n\n    for (const item of run.items) {\n      if (item.held) drawPiece(item);\n    }\n\n    for (let i = shockwaves.length - 1; i >= 0; i--) {\n      const sw = shockwaves[i];\n      sw.life += dt;\n      if (sw.life >= sw.dur) { shockwaves.splice(i, 1); continue; }\n      const t = sw.life / sw.dur;\n      const ease = 1 - (1 - t) * (1 - t);\n      ctx.strokeStyle = sw.color;\n      ctx.globalAlpha = (1 - t) * 0.9;\n      ctx.lineWidth = sw.width * (1 - t * 0.5);\n      ctx.beginPath();\n      ctx.arc(sw.x, sw.y, Math.max(4, ease * sw.maxR), 0, Math.PI * 2);\n      ctx.stroke();\n      ctx.globalAlpha = 1;\n    }\n\n    for (let i = sparks.length - 1; i >= 0; i--) {\n      const s = sparks[i];\n      s.life += dt;\n      if (s.life >= s.dur) { sparks.splice(i, 1); continue; }\n      s.vx *= Math.exp(-dt * 4.5);\n      s.vy *= Math.exp(-dt * 4.5);\n      s.x += s.vx * dt;\n      s.y += s.vy * dt;\n      const t = s.life / s.dur;\n      ctx.fillStyle = s.color;\n      ctx.globalAlpha = 1 - t;\n      ctx.beginPath();\n      ctx.arc(s.x, s.y, s.size * (1 - t * 0.4), 0, Math.PI * 2);\n      ctx.fill();\n      ctx.globalAlpha = 1;\n    }\n\n    for (let i = popups.length - 1; i >= 0; i--) {\n      const p = popups[i];\n      p.life += dt;\n      if (p.life >= p.dur) { popups.splice(i, 1); continue; }\n      p.y -= dt * (p.big ? 36 : 32);\n      const t = p.life / p.dur;\n      const popScale = t < 0.14 ? 0.65 + (t / 0.14) * 0.55 : t < 0.28 ? 1.2 - ((t - 0.14) / 0.14) * 0.2 : 1.0;\n      const alpha = t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;\n\n      ctx.save();\n      ctx.translate(p.x, p.y);\n      ctx.scale(popScale, popScale);\n      ctx.globalAlpha = alpha;\n      ctx.textAlign = 'center';\n      if (p.sublabel) {\n        ctx.font = `850 15px ${FONT_STACK}`;\n        ctx.strokeStyle = '#0e1418';\n        ctx.lineWidth = 4;\n        ctx.strokeText(p.sublabel, 0, -24);\n        ctx.fillStyle = '#7cf0ff';\n        ctx.fillText(p.sublabel, 0, -24);\n      }\n      ctx.font = p.big ? `900 28px ${FONT_STACK}` : `850 22px ${FONT_STACK}`;\n      ctx.strokeStyle = '#0d1216';\n      ctx.lineWidth = 5;\n      ctx.strokeText(p.label, 0, 0);\n      ctx.fillStyle = p.color;\n      ctx.fillText(p.label, 0, 0);\n      ctx.restore();\n    }\n\n    ctx.restore();\n  }\n\n  return {\n    render,\n    setStrings,\n    score,\n    spawnSnapSparks,\n    spawnPulseWave,\n    spawnComboExplosion,\n    addShake,\n  };\n}\n"],["sound.mjs","const CHIME_RATIOS = [1.0, 2.756, 4.18];\n\nexport function createYardSound(onStateChange) {\n  let ctx, master, outGain, engineOsc, engineGain, engineFilter, humOsc, humGain, sparkBuf;\n  let muted = false;\n  let active = true;\n  let nextMix = 0;\n  const AC = globalThis.AudioContext || globalThis.webkitAudioContext;\n  const supported = Boolean(AC);\n\n  // Stay physically silent on local test hosts unless ?sound=1 is explicitly set.\n  let silentHost = false;\n  try {\n    const h = globalThis.location?.hostname ?? '';\n    const q = new URLSearchParams(globalThis.location?.search ?? '');\n    silentHost = (h === '127.0.0.1' || h === 'localhost' || h === '' || globalThis.location?.protocol === 'file:') && !q.has('sound');\n  } catch {\n    silentHost = false;\n  }\n\n  function setSmooth(param, val, tc = 0.05) {\n    if (!ctx) return;\n    param.setTargetAtTime(val, ctx.currentTime, tc);\n  }\n\n  function applyMaster() {\n    const allow = active && !muted;\n    if (master && ctx) {\n      try {\n        master.gain.setTargetAtTime(allow ? 0.72 : 0, ctx.currentTime, 0.02);\n      } catch {\n        /* ignore */\n      }\n    }\n    if (!ctx) return;\n    try {\n      if (!allow && ctx.state === 'running') {\n        if (engineGain) engineGain.gain.setValueAtTime(0, ctx.currentTime);\n        if (humGain) humGain.gain.setValueAtTime(0, ctx.currentTime);\n        ctx.suspend().then(() => onStateChange?.()).catch(() => {});\n      } else if (allow && ctx.state === 'suspended') {\n        ctx.resume().then(() => onStateChange?.()).catch(() => {});\n      }\n    } catch {\n      /* ignore */\n    }\n  }\n\n  function makeNoiseBuffer(seconds, exp = 2.8) {\n    const len = Math.floor(ctx.sampleRate * seconds);\n    const buf = ctx.createBuffer(1, len, ctx.sampleRate);\n    const ch = buf.getChannelData(0);\n    for (let i = 0; i < len; i++) {\n      ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, exp);\n    }\n    return buf;\n  }\n\n  function tone(hz, offset, dur, vol, type = 'triangle', endHz = hz) {\n    const at = ctx.currentTime + offset;\n    const osc = ctx.createOscillator();\n    const g = ctx.createGain();\n    osc.type = type;\n    osc.frequency.setValueAtTime(hz, at);\n    osc.frequency.exponentialRampToValueAtTime(Math.max(24, endHz), at + dur);\n    g.gain.setValueAtTime(0.0008, at);\n    g.gain.exponentialRampToValueAtTime(vol, at + 0.008);\n    g.gain.exponentialRampToValueAtTime(0.0008, at + dur);\n    osc.connect(g).connect(master);\n    osc.start(at);\n    osc.stop(at + dur);\n  }\n\n  function metallicChime(baseHz, offset, dur, vol) {\n    const at = ctx.currentTime + offset;\n    CHIME_RATIOS.forEach((ratio, idx) => {\n      const freq = baseHz * ratio;\n      if (freq > 13000) return;\n      const osc = ctx.createOscillator();\n      const g = ctx.createGain();\n      osc.type = 'sine';\n      osc.frequency.setValueAtTime(freq, at);\n      const v = vol / (1 + idx * 1.5);\n      const d = dur / (1 + idx * 0.45);\n      g.gain.setValueAtTime(0.0006, at);\n      g.gain.exponentialRampToValueAtTime(Math.max(0.002, v), at + 0.003);\n      g.gain.exponentialRampToValueAtTime(0.0006, at + d);\n      osc.connect(g).connect(master);\n      osc.start(at);\n      osc.stop(at + d);\n    });\n  }\n\n  function sparkCrackle(offset, freq = 2600, vol = 0.14) {\n    const at = ctx.currentTime + offset;\n    const src = ctx.createBufferSource();\n    src.buffer = sparkBuf;\n    const bp = ctx.createBiquadFilter();\n    bp.type = 'bandpass';\n    bp.frequency.value = freq;\n    bp.Q.value = 1.9;\n    const g = ctx.createGain();\n    g.gain.setValueAtTime(vol, at);\n    g.gain.exponentialRampToValueAtTime(0.001, at + 0.085);\n    src.connect(bp).connect(g).connect(master);\n    src.start(at);\n  }\n\n  function init() {\n    ctx = new AC();\n    master = ctx.createGain();\n    master.gain.value = active && !muted ? 0.72 : 0;\n    const comp = ctx.createDynamicsCompressor();\n    comp.threshold.value = -16;\n    comp.ratio.value = 4;\n    outGain = ctx.createGain();\n    outGain.gain.value = silentHost ? 0 : 1;\n    master.connect(comp).connect(outGain).connect(ctx.destination);\n    sparkBuf = makeNoiseBuffer(0.09, 2.4);\n\n    engineOsc = ctx.createOscillator();\n    engineOsc.type = 'sawtooth';\n    engineOsc.frequency.value = 42;\n    engineFilter = ctx.createBiquadFilter();\n    engineFilter.type = 'lowpass';\n    engineFilter.frequency.value = 140;\n    engineGain = ctx.createGain();\n    engineGain.gain.value = 0;\n    engineOsc.connect(engineFilter).connect(engineGain).connect(master);\n    engineOsc.start();\n\n    humOsc = ctx.createOscillator();\n    humOsc.type = 'triangle';\n    humOsc.frequency.value = 112;\n    humGain = ctx.createGain();\n    humGain.gain.value = 0;\n    humOsc.connect(humGain).connect(master);\n    humOsc.start();\n\n    ctx.addEventListener('statechange', () => onStateChange?.());\n  }\n\n  async function unlock() {\n    if (muted || !active || !supported || navigator.userActivation?.hasBeenActive === false) return;\n    try {\n      if (!ctx) init();\n      if (ctx && ctx.state !== 'running' && active && !muted) await ctx.resume();\n    } catch {\n      /* Audio remains optional */\n    }\n    onStateChange?.();\n  }\n\n  function configure({ muted: nextMuted, active: nextActive }) {\n    if (nextMuted !== undefined) muted = Boolean(nextMuted);\n    if (nextActive !== undefined) active = Boolean(nextActive);\n    applyMaster();\n    onStateChange?.();\n  }\n\n  function mix({ driving, magnet, pulseBoost }) {\n    if (!ctx || muted || !active || ctx.state !== 'running' || ctx.currentTime < nextMix) return;\n    nextMix = ctx.currentTime + 0.06;\n    const engLevel = driving ? (pulseBoost ? 0.12 : 0.085) : 0.022;\n    const engFreq = driving ? (pulseBoost ? 78 : 58) : 39;\n    const filtFreq = driving ? (pulseBoost ? 280 : 195) : 120;\n    setSmooth(engineGain.gain, engLevel, 0.08);\n    setSmooth(engineOsc.frequency, engFreq, 0.09);\n    setSmooth(engineFilter.frequency, filtFreq, 0.09);\n    setSmooth(humGain.gain, magnet ? (pulseBoost ? 0.055 : 0.032) : 0, 0.06);\n    setSmooth(humOsc.frequency, pulseBoost ? 148 : 112, 0.06);\n  }\n\n  function play(kind, param = 1) {\n    if (muted || !active || !ctx || ctx.state !== 'running') return;\n    if (kind === 'magnetOn') {\n      sparkCrackle(0, 3200, 0.16);\n      tone(190, 0, 0.09, 0.10, 'sawtooth', 95);\n    } else if (kind === 'snap') {\n      const pitch = 1 + Math.min(param, 8) * 0.08;\n      sparkCrackle(0, 2900 * pitch, 0.14);\n      tone(880 * pitch, 0, 0.055, 0.075, 'square', 340);\n      metallicChime(520 * pitch, 0.01, 0.09, 0.065);\n    } else if (kind === 'pulse') {\n      sparkCrackle(0, 3800, 0.22);\n      sparkCrackle(0.05, 2400, 0.15);\n      tone(145, 0, 0.28, 0.20, 'sawtooth', 48);\n      tone(620, 0.01, 0.22, 0.13, 'triangle', 1240);\n    } else if (kind === 'clang') {\n      tone(175, 0, 0.11, 0.12, 'sawtooth', 92);\n      metallicChime(310, 0, 0.18, 0.11);\n      metallicChime(435, 0.015, 0.15, 0.08);\n    } else if (kind === 'deliver') {\n      const notes = param >= 5\n        ? [880, 1046.5, 1318.5, 1567.98, 2093]\n        : param >= 2\n          ? [880, 1174.66, 1567.98]\n          : [880, 1318.51];\n      notes.forEach((hz, idx) => metallicChime(hz, idx * 0.042, 0.28, 0.12));\n      tone(210, 0, 0.12, 0.09, 'triangle', 140);\n    } else if (kind === 'complete') {\n      [587.33, 739.99, 880, 1174.66, 1479.98].forEach((hz, idx) =>\n        metallicChime(hz, idx * 0.06, 0.42, 0.13)\n      );\n    } else if (kind === 'upgrade') {\n      tone(135, 0, 0.18, 0.13, 'triangle', 220);\n      [523.25, 659.25, 1046.5].forEach((hz, idx) =>\n        metallicChime(hz, 0.03 + idx * 0.045, 0.28, 0.11)\n      );\n    }\n  }\n\n  return {\n    unlock,\n    configure,\n    mix,\n    play,\n    supported,\n    silentHost,\n    get running() {\n      return ctx?.state === 'running' && active && !muted;\n    },\n    get state() {\n      return ctx ? ctx.state : 'none';\n    },\n    get masterGainValue() {\n      return master ? master.gain.value : 0;\n    },\n  };\n}\n"],["i18n.mjs","/* Bilingual dictionary: English is the default; Japanese activates automatically when navigator.language starts with 'ja' (or ?lang=ja). */\n\nconst EN = {\n  docTitle: 'Magnet Yard',\n  kicker: 'METRO SCRAP RECOVERY',\n  title: 'Magnet Yard',\n  cashLabel: 'Funds',\n  bestLabel: 'Best Haul',\n  countUnit: (n) => `${n}`,\n  money: (n) => '$' + Math.floor(n).toLocaleString('en-US'),\n  soundOn: 'Sound On',\n  soundOff: 'Sound Off',\n  soundWait: 'Sound Ready',\n  soundUnsupported: 'No Audio',\n  pauseBtn: 'Pause',\n  yardAria: 'Recovery Yard',\n  canvasAria: 'Scrap Recovery Yard',\n  asideAria: 'Shift Orders',\n  magnetOn: (held, cap) => `Magnet ON (${held}/${cap})`,\n  magnetOff: 'Magnet OFF',\n  pulseReadyBadge: 'Pulse READY',\n  pulseActiveBadge: 'OVERCHARGE!',\n  pulseChargeBadge: (pct) => `Charge ${pct}%`,\n  pulseHead: 'Overcharge Pulse',\n  pulseReady: 'READY',\n  pulseBoost: (s) => `BOOST ${s.toFixed(1)}s`,\n  pulseCharging: (s) => `${s.toFixed(1)}s`,\n  pulseDesc: 'Pulls nearby scrap and boosts magnet reach & speed for 2s.',\n  pulseBtn: 'Pulse',\n  pulseAria: 'Pulse charge level',\n  deliveredLabel: 'Sorted Scrap',\n  shiftBadge: (n) => `SHIFT ${n}`,\n  shiftAllClear: 'ALL 3 SHIFTS CLEAR',\n  doneTitle: 'All Shifts Complete!',\n  doneDesc: 'All 116 scrap pieces recovered. Start a new day to beat your best haul!',\n  nextShift: 'Next Shift',\n  viewResults: 'Finish Day',\n  playAgain: 'Play Again',\n  upgradeTitle: 'Magnet Upgrade',\n  upgradeMax: 'MAX',\n  upgradeInfo: (cur, next) => `Capacity ${cur} \u2192 ${next}. Wider pull radius.`,\n  upgradeMaxInfo: (cap) => `Max capacity ${cap} pieces reached.`,\n  materials: ['Steel', 'Drums', 'Appliances'],\n  shifts: [\n    {\n      name: 'Morning Loading Bay',\n      job: 'Clear the Loading Bay',\n      note: 'Sort Steel, Drums, and Appliances into matching colored drop bays on the right.'\n    },\n    {\n      name: 'Afternoon Backlot',\n      job: 'Haul 36 Piled Scraps',\n      note: 'Carry full stacks or small batches. Multi-item drops pay huge combo bonuses!'\n    },\n    {\n      name: 'Closing Time Yard #3',\n      job: 'Clear 56 Town Drop-offs',\n      note: 'A high-value Commercial Safe is mixed in. Deliver it to the Appliances bay!'\n    }\n  ],\n  canvasZoneWatermark: 'SCRAP YARD // RECOVERY ZONE',\n  canvasDropBay: 'DROP BAY',\n  titleTag: 'Drive the heavy magnet crane rig, grab scrap with electric arcs, and sort into matching bays.',\n  titleHow1: 'Move: WASD / Arrows, Left Stick, or Drag on yard',\n  titleHow2: 'Magnet: Hold Space, RT, or Hold Pointer',\n  titleHow3: 'Pulse: Shift / RB / Pulse Button to pull & boost',\n  titleStart: 'Start Shift',\n  titleContinue: 'Continue Shift',\n  titleNew: 'New Shift',\n  pauseTitle: 'Paused',\n  pauseBody: (shift, cash, best) => `Shift ${shift} \u00b7 Funds ${cash} \u00b7 Best Haul ${best}`,\n  pauseResume: 'Resume',\n  pauseRestart: 'Restart Day',\n  adTitle: 'Sponsor Break',\n  adBody: 'Resuming shift right after the ad...',\n  toastUpgraded: (cap) => `Upgraded! Max Capacity ${cap}`,\n  toastPulseWait: (s) => `Pulse charging (${s.toFixed(1)}s left)`,\n  toastRare: 'Commercial Safe Recovered!',\n  toastComplete: 'Shift Cleared!',\n  toastDelivered: (n) => `${n} Sorted`,\n  toastComboBonus: (m) => ` \u00b7 Combo +${m}`,\n  toastRejected: (n) => ` \u00b7 ${n} Returned`,\n  toastWrongBay: 'Wrong bay! Drop returned scrap in its matching color bay.',\n  popOvercharge: 'OVERCHARGE!',\n  popPulled: (n) => `${n} Pulled!`,\n  popBoost: 'Magnet Range Boost!',\n  popSafeBonus: 'Safe Bonus!',\n  popCombo: (n, bonus) => `${n} COMBO! +${bonus}`,\n  popWrongBay: 'WRONG BAY!',\n  popReturned: (n) => `${n} Returned`,\n  hintMove: 'Move',\n  hintMagnet: 'Magnet',\n  hintPulse: 'Pulse',\n  hintUpgrade: 'Upgrade',\n  hintDrag: 'Drag: Drive + Magnet',\n  keyMoveKb: 'WASD / Arrows',\n  keyMagnetKb: 'SPACE',\n  keyPulseKb: 'SHIFT',\n  keyUpgradeKb: 'X / Y',\n  keyNextKb: 'ENTER',\n  keyMovePad: 'L-Stick',\n  keyMagnetPad: 'RT',\n  keyPulsePad: 'RB',\n  keyUpgradePad: 'X / Y',\n  keyNextPad: 'A',\n};\n\nconst JA = {\n  docTitle: '\u78c1\u77f3\u3067\u7247\u3065\u3051\u308d\uff01',\n  kicker: '\u753a\u306e\u8cc7\u6e90\u56de\u53ce\u30bb\u30f3\u30bf\u30fc',\n  title: '\u78c1\u77f3\u3067\u7247\u3065\u3051\u308d\uff01',\n  cashLabel: '\u624b\u6301\u3061\u8cc7\u91d1',\n  bestLabel: '\u6700\u5927\u307e\u3068\u3081\u56de\u53ce',\n  countUnit: (n) => `${n} \u500b`,\n  money: (n) => '\u00a5' + Math.floor(n).toLocaleString('ja-JP'),\n  soundOn: '\u97f3\u58f0\u30aa\u30f3',\n  soundOff: '\u97f3\u58f0\u30aa\u30d5',\n  soundWait: '\u97f3\u58f0\u5f85\u6a5f',\n  soundUnsupported: '\u97f3\u58f0\u975e\u5bfe\u5fdc',\n  pauseBtn: '\u4e00\u6642\u505c\u6b62',\n  yardAria: '\u56de\u53ce\u30e4\u30fc\u30c9',\n  canvasAria: '\u5ec3\u54c1\u56de\u53ce\u30e4\u30fc\u30c9',\n  asideAria: '\u4f5c\u696d\u6307\u793a',\n  magnetOn: (held, cap) => `\u5438\u7740\u4e2d ${held} / ${cap} \u500b`,\n  magnetOff: '\u78c1\u77f3\u30aa\u30d5',\n  pulseReadyBadge: '\u904e\u7d66\u30d1\u30eb\u30b9 READY',\n  pulseActiveBadge: '\u904e\u7d66\u30d6\u30fc\u30b9\u30c8\u4e2d',\n  pulseChargeBadge: (pct) => `\u5145\u96fb ${pct}%`,\n  pulseHead: '\u96fb\u78c1\u904e\u7d66\u30d1\u30eb\u30b9',\n  pulseReady: '\u6e96\u5099\u5b8c\u4e86',\n  pulseBoost: (s) => `BOOST ${s.toFixed(1)}s`,\n  pulseCharging: (s) => `${s.toFixed(1)}s`,\n  pulseDesc: '\u5468\u56f2\u306e\u5ec3\u54c1\u3092\u4e00\u6c17\u306b\u5f15\u304d\u5bc4\u305b\u30012\u79d2\u9593\u78c1\u529b\u7bc4\u56f2\u3068\u8d70\u884c\u901f\u5ea6\u3092\u30d6\u30fc\u30b9\u30c8\u3002',\n  pulseBtn: '\u767a\u52d5',\n  pulseAria: '\u904e\u7d66\u30d1\u30eb\u30b9\u306e\u5145\u96fb\u72b6\u6cc1',\n  deliveredLabel: '\u7d0d\u54c1\u3057\u305f\u5ec3\u54c1',\n  shiftBadge: (n) => `\u7b2c ${n} \u73fe\u5834`,\n  shiftAllClear: '\u5168 3 \u73fe\u5834 \u5b8c\u4e86',\n  doneTitle: '\u4eca\u65e5\u306e\u56de\u53ce\u306f\u5b8c\u4e86\uff01',\n  doneDesc: '\u5168116\u500b\u3092\u56de\u53ce\u3002\u81ea\u5df1\u30d9\u30b9\u30c8\u3092\u66f4\u65b0\u3059\u308b\u306a\u3089\u3001\u3082\u3046\u4e00\u65e5\u3002',\n  nextShift: '\u6b21\u306e\u73fe\u5834\u3078',\n  viewResults: '\u672c\u65e5\u306e\u7d50\u679c\u3092\u898b\u308b',\n  playAgain: '\u6700\u521d\u304b\u3089\u904a\u3076',\n  upgradeTitle: '\u96fb\u78c1\u77f3\u3092\u5f37\u5316',\n  upgradeMax: '\u6700\u5927',\n  upgradeInfo: (cur, next) => `\u7a4d\u8f09 ${cur} \u2192 ${next} \u500b\u3002\u5438\u3044\u5bc4\u305b\u308b\u7bc4\u56f2\u3082\u62e1\u5927\u3002`,\n  upgradeMaxInfo: (cap) => `\u6700\u5927${cap}\u500b\u3092\u307e\u3068\u3081\u3066\u5438\u7740\u3067\u304d\u307e\u3059\u3002`,\n  materials: ['\u9244\u6750', '\u30c9\u30e9\u30e0\u7f36', '\u5bb6\u96fb'],\n  shifts: [\n    {\n      name: '\u671d\u306e\u642c\u5165\u53e3',\n      job: '\u671d\u306e\u642c\u5165\u53e3\u3092\u7a7a\u3051\u308b',\n      note: '\u9244\u6750\u30fb\u30c9\u30e9\u30e0\u7f36\u30fb\u5bb6\u96fb\u3092\u3001\u53f3\u306e\u540c\u3058\u8272\u306e\u56de\u53ce\u5834\u3078\u3002'\n    },\n    {\n      name: '\u5348\u5f8c\u306e\u5009\u5eab\u88cf',\n      job: '\u5009\u5eab\u88cf\u306b\u7a4d\u307e\u308c\u305f36\u500b\u3092\u56de\u53ce',\n      note: '\u7a4d\u307f\u5c71\u306e\u307e\u307e\u904b\u3076\u304b\u3001\u5c0f\u5206\u3051\u306b\u3059\u308b\u304b\u3002\u307e\u3068\u3081\u7d0d\u54c1\u3067\u30dc\u30fc\u30ca\u30b9\u3002'\n    },\n    {\n      name: '\u9589\u5e97\u524d\u306e\u7b2c3\u30e4\u30fc\u30c9',\n      job: '\u753a\u306e\u6301\u3061\u8fbc\u307f56\u500b\u3092\u7247\u3065\u3051\u308b',\n      note: '\u5965\u306b\u5024\u6253\u3061\u7269\u306e\u696d\u52d9\u7528\u91d1\u5eab\u304c\u6df7\u3058\u3063\u3066\u3044\u308b\u3002\u5bb6\u96fb\u306e\u56de\u53ce\u5834\u3078\u3002'\n    }\n  ],\n  canvasZoneWatermark: 'SCRAP YARD // \u56de\u53ce\u30a8\u30ea\u30a2',\n  canvasDropBay: '\u56de\u53ce\u30c9\u30c3\u30af // DROP',\n  titleTag: '\u91cd\u6a5f\u30de\u30b0\u30cd\u30c3\u30c8\u30af\u30ec\u30fc\u30f3\u8eca\u3092\u904b\u8ee2\u3057\u3001\u96fb\u6c17\u30a2\u30fc\u30af\u78c1\u529b\u3067\u5ec3\u54c1\u3092\u56de\u53ce\u3057\u3066\u540c\u3058\u8272\u306e\u56de\u53ce\u5834\u3078\u4ed5\u5206\u3051\u3088\u3046\u3002',\n  titleHow1: '\u79fb\u52d5: WASD / \u77e2\u5370\u3001\u5de6\u30b9\u30c6\u30a3\u30c3\u30af\u3001\u307e\u305f\u306f\u753b\u9762\u30c9\u30e9\u30c3\u30b0',\n  titleHow2: '\u78c1\u529b: SPACE / RT / \u30dd\u30a4\u30f3\u30bf\u30fc\u9577\u62bc\u3057\u3067\u5438\u7740\u30fb\u96e2\u3057\u3066\u7d0d\u54c1',\n  titleHow3: '\u904e\u7d66\u30d1\u30eb\u30b9: SHIFT / RB / \u767a\u52d5\u30dc\u30bf\u30f3\u3067\u5f15\u304d\u5bc4\u305b\uff06\u52a0\u901f',\n  titleStart: '\u4f5c\u696d\u958b\u59cb',\n  titleContinue: '\u7d9a\u304d\u304b\u3089\u4f5c\u696d',\n  titleNew: '\u6700\u521d\u304b\u3089',\n  pauseTitle: '\u4e00\u6642\u505c\u6b62',\n  pauseBody: (shift, cash, best) => `\u7b2c ${shift} \u73fe\u5834 \u00b7 \u8cc7\u91d1 ${cash} \u00b7 \u6700\u5927\u56de\u53ce ${best} \u500b`,\n  pauseResume: '\u4f5c\u696d\u306b\u623b\u308b',\n  pauseRestart: '\u6700\u521d\u304b\u3089\u3084\u308a\u76f4\u3059',\n  adTitle: '\u5e83\u544a\u518d\u751f\u4e2d',\n  adBody: '\u5e83\u544a\u306e\u7d42\u4e86\u5f8c\u306b\u4f5c\u696d\u3092\u518d\u958b\u3057\u307e\u3059...',\n  toastUpgraded: (cap) => `\u5f37\u5316\u5b8c\u4e86 \uff0f \u6700\u5927 ${cap} \u500b`,\n  toastPulseWait: (s) => `\u904e\u7d66\u30d1\u30eb\u30b9\u5145\u96fb\u4e2d\uff08\u3042\u3068 ${s.toFixed(1)} \u79d2\uff09`,\n  toastRare: '\u696d\u52d9\u7528\u91d1\u5eab\u3092\u56de\u53ce\uff01',\n  toastComplete: '\u7247\u3065\u3051\u5b8c\u4e86\uff01',\n  toastDelivered: (n) => `${n} \u500b\u3092\u7d0d\u54c1`,\n  toastComboBonus: (m) => ` \uff0f \u307e\u3068\u3081\u30dc\u30fc\u30ca\u30b9 ${m}`,\n  toastRejected: (n) => ` \uff0f ${n} \u500b\u306f\u8fd4\u5374`,\n  toastWrongBay: '\u9055\u3046\u7a2e\u985e\u3067\u3059\u3002\u8fd4\u5374\u3055\u308c\u305f\u5ec3\u54c1\u3092\u540c\u3058\u8272\u306e\u56de\u53ce\u5834\u3078',\n  popOvercharge: 'OVERCHARGE!',\n  popPulled: (n) => `${n} \u500b\u3092\u5f15\u304d\u5bc4\u305b\uff01`,\n  popBoost: '\u78c1\u529b\u7bc4\u56f2\u30d6\u30fc\u30b9\u30c8\uff01',\n  popSafeBonus: '\u696d\u52d9\u7528\u91d1\u5eab\u30dc\u30fc\u30ca\u30b9\uff01',\n  popCombo: (n, bonus) => `${n} COMBO! +${bonus}`,\n  popWrongBay: '\u4ed5\u5206\u3051\u9055\u3044\uff01',\n  popReturned: (n) => `${n} \u500b\u8fd4\u5374`,\n  hintMove: '\u79fb\u52d5',\n  hintMagnet: '\u78c1\u529bON/OFF',\n  hintPulse: '\u904e\u7d66\u30d1\u30eb\u30b9',\n  hintUpgrade: '\u5f37\u5316',\n  hintDrag: '\u30c9\u30e9\u30c3\u30b0: \u79fb\u52d5+\u78c1\u529b',\n  keyMoveKb: 'WASD / \u77e2\u5370',\n  keyMagnetKb: 'SPACE',\n  keyPulseKb: 'SHIFT',\n  keyUpgradeKb: 'X / Y',\n  keyNextKb: 'ENTER',\n  keyMovePad: 'L\u30b9\u30c6\u30a3\u30c3\u30af',\n  keyMagnetPad: 'RT',\n  keyPulsePad: 'RB',\n  keyUpgradePad: 'X / Y',\n  keyNextPad: 'A',\n};\n\nexport function detectLang() {\n  try {\n    const q = new URLSearchParams(location.search).get('lang');\n    if (q) return /^ja/i.test(q) ? 'ja' : 'en';\n    const nav = navigator.language || (Array.isArray(navigator.languages) ? navigator.languages[0] : '') || 'en';\n    return /^ja/i.test(nav) ? 'ja' : 'en';\n  } catch {\n    return 'en';\n  }\n}\n\nlet currentLang = detectLang();\nif (typeof document !== 'undefined' && document.documentElement) {\n  document.documentElement.lang = currentLang;\n}\n\nexport function getLang() {\n  return currentLang;\n}\n\nexport function setLang(code) {\n  currentLang = /^ja/i.test(code || '') ? 'ja' : 'en';\n  if (typeof document !== 'undefined' && document.documentElement) {\n    document.documentElement.lang = currentLang;\n  }\n  return currentLang;\n}\n\nexport function dict() {\n  return currentLang === 'ja' ? JA : EN;\n}\n"],["game.mjs","import { drop, height, improve, materials, newRun, nextShift, shifts, step, triggerPulse, upgrades, width } from './yard.mjs';\nimport { makeRenderer } from './draw.mjs';\nimport { createYardSound } from './sound.mjs';\nimport { dict, getLang, setLang } from './i18n.mjs';\n\nconst P = window.Platform;\nconst find = (id) => document.getElementById(id);\nconst canvas = find('yard');\nconst controlsBar = find('controls-bar');\nconst slot = 'magnet-cleanup-v1';\n\nconst L = () => dict();\nconst moneyText = (n) => L().money(n);\n\nlet run = newRun();\nlet hasExistingSave = false;\nlet muted = false;\nlet started = false;\nlet paused = false;\nlet adBlocking = false;\nlet modalKind = ''; // '' | 'pause' | 'ad'\n\ntry {\n  const raw = P.load(slot);\n  if (raw) {\n    const saved = JSON.parse(raw);\n    if (saved?.run && shifts[saved.run.level]?.count === saved.run.items?.length && upgrades[saved.run.power]) {\n      run = saved.run;\n      run.pulseCooldown ??= 0;\n      run.pulseBoost ??= 0;\n      muted = Boolean(saved.muted);\n      for (const item of run.items) item.held = false;\n      hasExistingSave = run.cash > 0 || run.level > 0 || run.best > 0 || run.items.some((i) => i.delivered);\n    } else if (typeof saved?.muted === 'boolean') {\n      muted = saved.muted;\n    }\n  }\n} catch {\n  /* Play remains possible without persistent storage. */\n}\n\nfunction save() {\n  P.save(slot, JSON.stringify({ run, muted }));\n}\n\nconst renderer = makeRenderer(canvas, {\n  materials: L().materials,\n  canvasZoneWatermark: L().canvasZoneWatermark,\n  canvasDropBay: L().canvasDropBay,\n});\n\nconst sound = createYardSound(soundLabel);\n\nfunction applyAudio() {\n  const sysMuted = P.muted();\n  const effectiveMuted = muted || sysMuted;\n  const active = !document.hidden && !adBlocking && !paused;\n  sound.configure({ muted: effectiveMuted, active });\n  if (!effectiveMuted && active && started) sound.unlock();\n  soundLabel();\n}\n\nfunction soundLabel() {\n  const t = L();\n  const btn = find('sound');\n  const effMuted = muted || P.muted();\n  const active = sound.running && !effMuted;\n  btn.textContent = !sound.supported ? t.soundUnsupported : effMuted ? t.soundOff : active ? t.soundOn : t.soundWait;\n  btn.setAttribute('aria-pressed', String(!effMuted));\n}\n\n// --- Input mode ('keyboard' | 'gamepad') ---\nlet inputMode = 'keyboard';\ntry {\n  const pads = Array.from(navigator.getGamepads?.() ?? []);\n  if (pads.some((p) => p?.connected)) {\n    inputMode = 'gamepad';\n    document.body.dataset.input = 'gamepad';\n  }\n} catch {\n  /* ignore */\n}\n\nconst pointers = { point: null, id: null };\nconst keys = new Set();\nlet lastButtons = [];\nlet waitNeutral = false;\nlet magnet = false;\nlet toastAt = 0;\nlet shiftComplete = false;\nlet adPendingAction = null;\n\nfunction renderInputHints() {\n  const t = L();\n  if (inputMode === 'gamepad') {\n    const nextHint = shiftComplete ? `<span><kbd>${t.keyNextPad}</kbd> ${run.finished ? t.playAgain : t.nextShift}</span>` : '';\n    controlsBar.innerHTML =\n      `<span><kbd>${t.keyMovePad}</kbd> ${t.hintMove}</span>` +\n      `<span><kbd>${t.keyMagnetPad}</kbd> ${t.hintMagnet}</span>` +\n      `<span><kbd>${t.keyPulsePad}</kbd> ${t.hintPulse}</span>` +\n      `<span><kbd>${t.keyUpgradePad}</kbd> ${t.hintUpgrade}</span>` +\n      nextHint;\n    find('upgrade-kbd').textContent = t.keyUpgradePad;\n    find('next-kbd').textContent = t.keyNextPad;\n    find('pulse-kbd').textContent = t.keyPulsePad;\n  } else {\n    const nextHint = shiftComplete ? `<span><kbd>${t.keyNextKb}</kbd> ${run.finished ? t.playAgain : t.nextShift}</span>` : '';\n    controlsBar.innerHTML =\n      `<span><kbd>${t.keyMoveKb}</kbd> ${t.hintMove}</span>` +\n      `<span><kbd>${t.keyMagnetKb}</kbd> ${t.hintMagnet}</span>` +\n      `<span><kbd>${t.keyPulseKb}</kbd> ${t.hintPulse}</span>` +\n      `<span><kbd>${t.keyUpgradeKb}</kbd> ${t.hintUpgrade}</span>` +\n      `<span>${t.hintDrag}</span>` +\n      nextHint;\n    find('upgrade-kbd').textContent = t.keyUpgradeKb;\n    find('next-kbd').textContent = t.keyNextKb;\n    find('pulse-kbd').textContent = t.keyPulseKb;\n  }\n}\n\nfunction setInputMode(mode) {\n  if (inputMode === mode) return;\n  inputMode = mode;\n  document.body.dataset.input = mode;\n  renderInputHints();\n}\n\nfunction applyStaticLabels() {\n  const t = L();\n  document.title = t.docTitle;\n  find('kicker-text').textContent = t.kicker;\n  find('game-title').textContent = t.title;\n  find('cash-label').textContent = t.cashLabel;\n  find('best-label').textContent = t.bestLabel;\n  find('pause-btn').textContent = t.pauseBtn;\n  find('yard-section').setAttribute('aria-label', t.yardAria);\n  find('yard').setAttribute('aria-label', t.canvasAria);\n  find('orders-aside').setAttribute('aria-label', t.asideAria);\n  find('delivered-label').textContent = t.deliveredLabel;\n  find('upgrade-title').textContent = t.upgradeTitle;\n  find('pulse-head').textContent = t.pulseHead;\n  find('pulse-bar').setAttribute('aria-label', t.pulseAria);\n  find('pulse-desc').textContent = t.pulseDesc;\n  find('pulse-btn-label').textContent = t.pulseBtn;\n\n  find('title-kicker').textContent = t.kicker;\n  find('title-modal-heading').textContent = t.title;\n  find('title-tag').textContent = t.titleTag;\n  find('title-how-1').textContent = t.titleHow1;\n  find('title-how-2').textContent = t.titleHow2;\n  find('title-how-3').textContent = t.titleHow3;\n\n  renderer.setStrings({\n    materials: t.materials,\n    canvasZoneWatermark: t.canvasZoneWatermark,\n    canvasDropBay: t.canvasDropBay,\n  });\n\n  renderTitleButtons();\n  renderInputHints();\n  soundLabel();\n  updateUI();\n}\n\nfunction renderTitleButtons() {\n  const t = L();\n  const box = find('title-btns');\n  box.innerHTML = '';\n  if (hasExistingSave) {\n    const contBtn = document.createElement('button');\n    contBtn.id = 'btn-continue';\n    contBtn.type = 'button';\n    contBtn.className = 'btn-action';\n    contBtn.textContent = t.titleContinue;\n    contBtn.onclick = () => {\n      contBtn.blur();\n      beginPlay(false);\n    };\n    box.appendChild(contBtn);\n\n    const newBtn = document.createElement('button');\n    newBtn.id = 'btn-new-shift';\n    newBtn.type = 'button';\n    newBtn.className = 'btn-secondary';\n    newBtn.textContent = t.titleNew;\n    newBtn.onclick = () => {\n      newBtn.blur();\n      beginPlay(true);\n    };\n    box.appendChild(newBtn);\n  } else {\n    const startBtn = document.createElement('button');\n    startBtn.id = 'btn-start';\n    startBtn.type = 'button';\n    startBtn.className = 'btn-action';\n    startBtn.textContent = t.titleStart;\n    startBtn.onclick = () => {\n      startBtn.blur();\n      beginPlay(false);\n    };\n    box.appendChild(startBtn);\n  }\n}\n\nfunction beginPlay(reset) {\n  if (reset) {\n    const best = run.best;\n    run = newRun();\n    run.best = best;\n    hasExistingSave = false;\n    save();\n  }\n  started = true;\n  paused = false;\n  find('title-overlay').hidden = true;\n  find('modal-overlay').hidden = true;\n  modalKind = '';\n  canvas.focus({ preventScroll: true });\n  applyAudio();\n  sound.unlock();\n  updateUI();\n  P.gameplay(!run.finished);\n}\n\nfunction openPauseModal() {\n  if (!started || adBlocking) return;\n  paused = true;\n  modalKind = 'pause';\n  keys.clear();\n  pointers.id = null;\n  pointers.point = null;\n  if (magnet) drop(run, false);\n  magnet = false;\n\n  const t = L();\n  find('modal-heading').textContent = t.pauseTitle;\n  find('modal-body').textContent = t.pauseBody(run.level + 1, moneyText(run.cash), run.best);\n  const btns = find('modal-btns');\n  btns.innerHTML = '';\n\n  const resBtn = document.createElement('button');\n  resBtn.id = 'btn-resume';\n  resBtn.type = 'button';\n  resBtn.className = 'btn-action';\n  resBtn.textContent = t.pauseResume;\n  resBtn.onclick = () => {\n    resBtn.blur();\n    closePauseModal();\n  };\n  btns.appendChild(resBtn);\n\n  const rstBtn = document.createElement('button');\n  rstBtn.id = 'btn-restart-day';\n  rstBtn.type = 'button';\n  rstBtn.className = 'btn-secondary';\n  rstBtn.textContent = t.pauseRestart;\n  rstBtn.onclick = () => {\n    rstBtn.blur();\n    closePauseModal();\n    const best = run.best;\n    run = newRun();\n    run.best = best;\n    save();\n    updateUI();\n    renderInputHints();\n    P.gameplay(true);\n  };\n  btns.appendChild(rstBtn);\n\n  find('modal-overlay').hidden = false;\n  P.gameplay(false);\n  applyAudio();\n}\n\nfunction closePauseModal() {\n  if (modalKind !== 'pause') return;\n  paused = false;\n  modalKind = '';\n  find('modal-overlay').hidden = true;\n  canvas.focus({ preventScroll: true });\n  applyAudio();\n  if (started && !run.finished && !adBlocking) P.gameplay(true);\n}\n\nfunction showAdOverlay(on) {\n  if (on) {\n    keys.clear();\n    pointers.id = null;\n    pointers.point = null;\n    if (magnet) drop(run, false);\n    magnet = false;\n    modalKind = 'ad';\n    const t = L();\n    find('modal-heading').textContent = t.adTitle;\n    find('modal-body').textContent = t.adBody;\n    find('modal-btns').innerHTML = '';\n    find('modal-overlay').hidden = false;\n    P.flushStop();\n  } else if (modalKind === 'ad') {\n    modalKind = '';\n    find('modal-overlay').hidden = true;\n    if (started && !paused && !run.finished) P.gameplay(true);\n  }\n}\n\nfunction message(text) {\n  const toast = find('toast');\n  toast.textContent = text;\n  toast.hidden = false;\n  toastAt = performance.now() + 2200;\n}\n\nfunction updateUI() {\n  const t = L();\n  const delivered = run.items.filter((item) => item.delivered).length;\n  const held = run.items.filter((item) => item.held).length;\n  const level = shifts[run.level];\n  const levelText = t.shifts[run.level];\n  const next = upgrades[run.power + 1];\n  const wasComplete = shiftComplete;\n  shiftComplete = delivered === level.count;\n  if (shiftComplete !== wasComplete) renderInputHints();\n\n  find('shift-label').textContent = run.finished ? t.shiftAllClear : t.shiftBadge(run.level + 1);\n  find('yard-name').textContent = levelText.name;\n  find('assignment-title').textContent = run.finished ? t.doneTitle : levelText.job;\n  find('assignment-description').textContent = run.finished ? t.doneDesc : levelText.note;\n  find('progress').max = level.count;\n  find('progress').value = delivered;\n  find('progress-text').textContent = delivered + ' / ' + level.count;\n  find('money').textContent = moneyText(run.cash);\n  find('record').textContent = t.countUnit(run.best);\n\n  find('next').hidden = !shiftComplete && !run.finished;\n  const nextLabel = run.finished ? t.playAgain : run.level === shifts.length - 1 ? t.viewResults : t.nextShift;\n  find('next-label').textContent = nextLabel;\n\n  find('upgrade').disabled = !next || run.cash < next.cost || run.finished;\n  find('upgrade-price').textContent = next ? moneyText(next.cost) : t.upgradeMax;\n  find('upgrade-info').textContent = next\n    ? t.upgradeInfo(upgrades[run.power].capacity, next.capacity)\n    : t.upgradeMaxInfo(upgrades[run.power].capacity);\n\n  const badge = find('magnet-state');\n  badge.classList.toggle('on', magnet);\n  badge.textContent = magnet ? t.magnetOn(held, upgrades[run.power].capacity) : t.magnetOff;\n\n  const cd = run.pulseCooldown ?? 0;\n  const boost = run.pulseBoost ?? 0;\n  const pulseBadge = find('pulse-badge');\n  const pulseTimer = find('pulse-timer');\n  const pulseBar = find('pulse-bar');\n  const pulseBtn = find('pulse-btn');\n  if (boost > 0) {\n    pulseBadge.className = 'pulse-badge is-active';\n    pulseBadge.textContent = t.pulseActiveBadge;\n    pulseTimer.textContent = t.pulseBoost(boost);\n    pulseBar.value = 100;\n    pulseBtn.disabled = true;\n  } else if (cd <= 0.01) {\n    pulseBadge.className = 'pulse-badge is-ready';\n    pulseBadge.textContent = t.pulseReadyBadge;\n    pulseTimer.textContent = t.pulseReady;\n    pulseBar.value = 100;\n    pulseBtn.disabled = run.finished;\n  } else {\n    pulseBadge.className = 'pulse-badge';\n    pulseBadge.textContent = t.pulseChargeBadge(Math.ceil((1 - cd / 4.0) * 100));\n    pulseTimer.textContent = t.pulseCharging(cd);\n    pulseBar.value = Math.max(0, Math.min(100, ((4.0 - cd) / 4.0) * 100));\n    pulseBtn.disabled = true;\n  }\n}\n\nfunction upgrade() {\n  if (!started || paused || adBlocking) return;\n  if (!run.finished && improve(run)) {\n    message(L().toastUpgraded(upgrades[run.power].capacity));\n    sound.play('upgrade');\n    renderer.spawnComboExplosion(run.car.x, run.car.y, 3, '#ffd859', false);\n    updateUI();\n    save();\n  }\n}\n\nfunction firePulse() {\n  if (!started || paused || adBlocking || run.finished) return;\n  const t = L();\n  const res = triggerPulse(run);\n  if (!res.ok) {\n    message(t.toastPulseWait(res.cooldown));\n    return;\n  }\n  renderer.spawnPulseWave(run.car.x, run.car.y, res.radius);\n  renderer.score(\n    run.car.x,\n    run.car.y - 32,\n    t.popOvercharge,\n    res.pulled ? t.popPulled(res.pulled) : t.popBoost,\n    true,\n    '#7cf3ff'\n  );\n  sound.play('pulse');\n  updateUI();\n}\n\nfunction performNextShift() {\n  if (run.finished) {\n    const best = run.best;\n    run = newRun();\n    run.best = best;\n    P.gameplay(true);\n  } else if (!nextShift(run)) {\n    return;\n  } else if (run.finished) {\n    P.happytime();\n    P.gameplay(false);\n  } else {\n    P.gameplay(true);\n  }\n  magnet = false;\n  updateUI();\n  renderInputHints();\n  save();\n}\n\nfunction continueRun() {\n  if (!started || paused || adBlocking) return;\n  if (!shiftComplete && !run.finished) return;\n  const shouldBreakAd = (run.level === 1 && !run.finished) || run.finished;\n  if (shouldBreakAd && P.hasSdk()) {\n    let done = false;\n    const finish = () => {\n      if (done) return;\n      done = true;\n      adPendingAction = null;\n      performNextShift();\n    };\n    adPendingAction = finish;\n    P.showAd('midgame', { adFinished: finish, adError: finish });\n  } else {\n    performNextShift();\n  }\n}\n\nfunction release() {\n  const t = L();\n  const result = drop(run);\n  if (result.accepted) {\n    const total = result.income + result.bonus;\n    const isCombo = result.accepted >= 2 || result.rare;\n    const sub = result.rare\n      ? t.popSafeBonus\n      : result.accepted >= 2\n        ? t.popCombo(result.accepted, moneyText(result.bonus))\n        : '';\n    renderer.score(\n      run.car.x,\n      run.car.y - 30,\n      '+' + moneyText(total),\n      sub,\n      isCombo,\n      result.rare ? '#ffdf66' : '#ffe985'\n    );\n    const bayColor = result.accepted\n      ? materials[Math.min(2, Math.max(0, Math.floor((run.car.y - 46) / 184)))].color\n      : '#ffd859';\n    renderer.spawnComboExplosion(run.car.x, run.car.y, result.accepted, bayColor, result.rare);\n\n    const headline = result.rare ? t.toastRare : result.complete ? t.toastComplete : t.toastDelivered(result.accepted);\n    const details = result.bonus ? t.toastComboBonus(moneyText(result.bonus)) : '';\n    const rej = result.rejected ? t.toastRejected(result.rejected) : '';\n    message(headline + details + rej);\n    sound.play(result.complete ? 'complete' : 'deliver', result.accepted);\n\n    if (result.rare || result.complete || result.newRecord || result.accepted >= 5) {\n      P.happytime();\n    }\n    save();\n  } else if (result.rejected) {\n    renderer.addShake(4.5);\n    renderer.score(run.car.x, run.car.y - 26, t.popWrongBay, t.popReturned(result.rejected), false, '#ff7d6b');\n    message(t.toastWrongBay);\n    sound.play('clang');\n    save();\n  }\n}\n\nfunction pointerPosition(event) {\n  const rect = canvas.getBoundingClientRect();\n  return {\n    x: ((event.clientX - rect.left) * width) / rect.width,\n    y: ((event.clientY - rect.top) * height) / rect.height,\n  };\n}\n\ncanvas.onpointerdown = (event) => {\n  if (!started || paused || adBlocking) return;\n  setInputMode('keyboard');\n  if (event.button !== 0 || pointers.id !== null) return;\n  canvas.focus({ preventScroll: true });\n  canvas.setPointerCapture(event.pointerId);\n  pointers.id = event.pointerId;\n  pointers.point = pointerPosition(event);\n  sound.unlock();\n};\ncanvas.onpointermove = (event) => {\n  if (pointers.id === event.pointerId) pointers.point = pointerPosition(event);\n};\nfor (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {\n  canvas.addEventListener(eventName, (input) => {\n    if (input.pointerId !== pointers.id) return;\n    pointers.id = null;\n    pointers.point = null;\n  });\n}\n\nconst controlKeys = [\n  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',\n  'KeyA', 'KeyD', 'KeyW', 'KeyS',\n  'Space', 'ShiftLeft', 'ShiftRight', 'KeyX', 'KeyY', 'Enter', 'Escape', 'KeyP',\n];\n\naddEventListener('keydown', (event) => {\n  if (!controlKeys.includes(event.code)) return;\n\n  if (!started) {\n    if ((event.code === 'Enter' || event.code === 'Space') && !event.repeat) {\n      event.preventDefault();\n      beginPlay(false);\n    }\n    return;\n  }\n\n  if ((event.code === 'Escape' || event.code === 'KeyP') && !event.repeat) {\n    event.preventDefault();\n    if (paused) closePauseModal();\n    else openPauseModal();\n    return;\n  }\n\n  if (paused || adBlocking) {\n    if (event.code === 'Enter' && paused && !event.repeat) {\n      event.preventDefault();\n      closePauseModal();\n    }\n    return;\n  }\n\n  if (event.code === 'Space' && event.target?.closest?.('button')) {\n    event.target.blur();\n  }\n  setInputMode('keyboard');\n  event.preventDefault();\n  keys.add(event.code);\n  sound.unlock();\n  if (event.repeat) return;\n  if (event.code === 'KeyY' || event.code === 'KeyX') upgrade();\n  else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') firePulse();\n  else if (event.code === 'Enter' && (shiftComplete || run.finished)) continueRun();\n});\naddEventListener('keyup', (event) => keys.delete(event.code));\n\nfunction suspend() {\n  keys.clear();\n  pointers.id = null;\n  pointers.point = null;\n  waitNeutral = true;\n  if (magnet) drop(run, false);\n  magnet = false;\n  applyAudio();\n  save();\n}\n\naddEventListener('blur', suspend);\naddEventListener('focus', () => {\n  applyAudio();\n});\naddEventListener('pagehide', () => {\n  save();\n  P.flushStop();\n});\ndocument.addEventListener('visibilitychange', () => {\n  if (document.hidden) {\n    suspend();\n    P.flushStop();\n  } else {\n    applyAudio();\n    if (started && !paused && !adBlocking && !run.finished) P.gameplay(true);\n  }\n});\n\nfind('upgrade').onclick = (e) => {\n  e.currentTarget.blur();\n  setInputMode('keyboard');\n  sound.unlock();\n  upgrade();\n  if (started) canvas.focus({ preventScroll: true });\n};\nfind('next').onclick = (e) => {\n  e.currentTarget.blur();\n  setInputMode('keyboard');\n  continueRun();\n  if (started) canvas.focus({ preventScroll: true });\n};\nfind('pulse-btn').onclick = (e) => {\n  e.currentTarget.blur();\n  setInputMode('keyboard');\n  sound.unlock();\n  firePulse();\n  if (started) canvas.focus({ preventScroll: true });\n};\nfind('sound').onclick = (e) => {\n  e.currentTarget.blur();\n  muted = !muted;\n  applyAudio();\n  save();\n  if (started) canvas.focus({ preventScroll: true });\n};\nfind('pause-btn').onclick = (e) => {\n  e.currentTarget.blur();\n  if (!started) return;\n  if (paused) closePauseModal();\n  else openPauseModal();\n};\n\nfunction readGamepad() {\n  try {\n    const pads = Array.from(navigator.getGamepads?.() ?? []).filter((p) => p?.connected);\n    return pads.find((p) => p.mapping === 'standard') ?? pads[0] ?? null;\n  } catch {\n    return null;\n  }\n}\n\nfunction determineInput() {\n  let x = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));\n  let y = Number(keys.has('ArrowDown') || keys.has('KeyS')) - Number(keys.has('ArrowUp') || keys.has('KeyW'));\n  let active = keys.has('Space') || pointers.point !== null;\n  if (pointers.point) {\n    x = (pointers.point.x - run.car.x) / 28;\n    y = (pointers.point.y - run.car.y) / 28;\n    if (Math.hypot(x, y) < 0.17) x = y = 0;\n  }\n  const pad = readGamepad();\n  if (!pad) {\n    lastButtons = [];\n    return { x, y, active };\n  }\n  const buttons = Array.from(pad.buttons ?? [], (b) => Boolean(b?.pressed || (b?.value ?? 0) > 0.5));\n  const ax0 = pad.axes?.[0] ?? 0;\n  const ax1 = pad.axes?.[1] ?? 0;\n  const rtVal = pad.buttons?.[7]?.value ?? 0;\n  const anyPad = buttons.some(Boolean) || rtVal > 0.18 || Math.hypot(ax0, ax1) > 0.2;\n\n  if (waitNeutral) {\n    if (anyPad) return { x, y, active };\n    waitNeutral = false;\n    lastButtons = [];\n  }\n  if (anyPad) setInputMode('gamepad');\n\n  const edge = (i) => Boolean(buttons[i] && !lastButtons[i]);\n  if (edge(2) || edge(3)) upgrade();\n  if (edge(5)) firePulse();\n  if (edge(0) && (shiftComplete || run.finished)) continueRun();\n  lastButtons = buttons;\n\n  if (Math.hypot(ax0, ax1) > 0.20) {\n    x = ax0;\n    y = ax1;\n  }\n  active ||= rtVal > 0.22;\n  return { x, y, active };\n}\n\nlet nextUI = 0;\nlet lastDrawDelta = 0.016;\n\nfunction stepFrame(delta) {\n  lastDrawDelta = Math.min(delta, 0.05);\n  const canStep = started && !paused && !adBlocking && !document.hidden && !run.finished;\n  if (canStep) {\n    const { x, y, active } = determineInput();\n    if (!magnet && active) sound.play('magnetOn');\n    if (magnet && !active) release();\n    magnet = active;\n    const driving = Math.hypot(x, y) > 0.05;\n    let snapCount = 0;\n    const added = step(run, lastDrawDelta, x, y, magnet, (item) => {\n      renderer.spawnSnapSparks(item.x, item.y, 11);\n      snapCount++;\n    });\n    if (added) {\n      sound.play('snap', Math.min(8, run.items.filter((it) => it.held).length + snapCount));\n    }\n    sound.mix({ driving, magnet, pulseBoost: (run.pulseBoost ?? 0) > 0 });\n  } else {\n    if (started && !paused && !adBlocking && !document.hidden && run.finished) {\n      determineInput();\n    }\n    sound.mix({ driving: false, magnet: false, pulseBoost: false });\n  }\n\n  const now = performance.now();\n  if (now >= nextUI) {\n    updateUI();\n    nextUI = now + 90;\n  }\n  if (toastAt && now >= toastAt) {\n    find('toast').hidden = true;\n    toastAt = 0;\n  }\n}\n\nfunction drawFrame() {\n  renderer.render(run, magnet, lastDrawDelta, pointers.point);\n}\n\n// --- Boot sequence ---\nP.loading(true);\napplyStaticLabels();\n\nP.onMute(() => {\n  applyAudio();\n});\n\nP.onAd((on) => {\n  adBlocking = Boolean(on);\n  showAdOverlay(adBlocking);\n  applyAudio();\n  if (!adBlocking && adPendingAction) {\n    const fn = adPendingAction;\n    adPendingAction = null;\n    fn();\n  }\n});\n\nP.init().then(() => {\n  P.loading(false);\n  applyAudio();\n  P.loop(stepFrame, drawFrame);\n});\n\nwindow.__YARD_DEBUG__ = {\n  get state() {\n    return {\n      level: run.level,\n      cash: run.cash,\n      power: run.power,\n      best: run.best,\n      finished: run.finished,\n      magnet,\n      started,\n      paused,\n      adBlocking,\n      lang: getLang(),\n      inputMode,\n      carX: run.car.x,\n      carY: run.car.y,\n      held: run.items.filter((i) => i.held).length,\n      delivered: run.items.filter((i) => i.delivered).length,\n      total: run.items.length,\n      pulseCooldown: run.pulseCooldown ?? 0,\n      pulseBoost: run.pulseBoost ?? 0,\n      soundState: sound.state,\n      soundRunning: sound.running,\n      soundGain: sound.masterGainValue,\n      muted,\n      platformMuted: P.muted(),\n      hasSdk: P.hasSdk(),\n    };\n  },\n  giveCash(n) {\n    run.cash += n;\n    updateUI();\n  },\n  teleport(x, y) {\n    run.car.x = x;\n    run.car.y = y;\n  },\n  setLang(code) {\n    setLang(code);\n    applyStaticLabels();\n  },\n  save() {\n    save();\n  },\n  start() {\n    beginPlay(false);\n  },\n  get items() {\n    return run.items;\n  },\n};\n"]],"specs":{"yard.mjs":{},"draw.mjs":{"./yard.mjs":"yard.mjs"},"sound.mjs":{},"i18n.mjs":{},"game.mjs":{"./yard.mjs":"yard.mjs","./draw.mjs":"draw.mjs","./sound.mjs":"sound.mjs","./i18n.mjs":"i18n.mjs"}},"entries":["game.mjs"]};
+  const urls = Object.create(null);
+  function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  for (const [id, raw] of B.order) {
+    let code = raw;
+    const smap = B.specs[id] || {};
+    for (const spec of Object.keys(smap)) {
+      const targetUrl = urls[smap[spec]];
+      if (!targetUrl) continue;
+      const re = new RegExp('(["\'])' + escRe(spec) + '\\1', 'g');
+      code = code.replace(re, JSON.stringify(targetUrl));
+    }
+    urls[id] = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  }
+  for (const ent of B.entries) {
+    if (urls[ent]) await import(urls[ent]);
+  }
+})();
+</script>
+</body>
+</html>

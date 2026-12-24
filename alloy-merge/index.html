@@ -1,0 +1,4233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+(function () {
+  if (window.CrazyGames) return;
+  var _mem = {};
+  window.CrazyGames = {
+    SDK: {
+      environment: 'disabled',
+      init: function () { return Promise.resolve(); },
+      game: {
+        settings: { muteAudio: false, disableChat: false },
+        addSettingsChangeListener: function () {},
+        removeSettingsChangeListener: function () {},
+        loadingStart: function () {},
+        loadingStop: function () {},
+        gameplayStart: function () {},
+        gameplayStop: function () {},
+        happytime: function () {}
+      },
+      ad: {
+        isAdPlaying: false,
+        hasAdblock: function () { return Promise.resolve(false); },
+        requestAd: function (type, cb) { cb = cb || {}; if (cb.adFinished) try { cb.adFinished(); } catch (e) {} }
+      },
+      banner: { requestBanner: function () { return Promise.resolve(); }, clearAllBanners: function () {} },
+      data: {
+        getItem: function (k) { try { return localStorage.getItem(k); } catch (e) { return _mem[k] || null; } },
+        setItem: function (k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { _mem[k] = String(v); } },
+        removeItem: function (k) { try { localStorage.removeItem(k); } catch (e) { delete _mem[k]; } },
+        clear: function () { _mem = {}; }
+      },
+      user: { isUserAccountAvailable: false, getUser: function () { return Promise.resolve(null); } }
+    }
+  };
+})();
+</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Alloy Merge</title>
+  <link rel="icon" href="data:,">
+  <style>
+:root {
+  --bg-deep: #0e1015;
+  --bg-panel: #181b24;
+  --bg-card: #212531;
+  --border-forge: #5b4331;
+  --border-soft: #313746;
+  --accent-amber: #ff9c38;
+  --accent-gold: #ffd466;
+  --accent-ember: #ff5627;
+  --text-main: #f4efe6;
+  --text-dim: #a3abb9;
+  --good: #3ee09c;
+  --danger: #ff4e4e;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #211815 0%, var(--bg-deep) 75%);
+  color: var(--text-main);
+  font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, -apple-system, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#app {
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  padding: 8px;
+}
+
+#game-layout {
+  width: 100%;
+  max-width: 1200px;
+  height: 100%;
+  display: flex;
+  gap: 10px;
+  min-height: 0;
+}
+
+#stage-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Top HUD */
+#hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(180deg, #222633 0%, #171a22 100%);
+  border: 1.5px solid var(--border-forge);
+  border-radius: 10px;
+  padding: 6px 10px;
+  flex-shrink: 0;
+}
+
+.hud-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.stat-pill {
+  background: rgba(10, 12, 16, 0.6);
+  border: 1px solid var(--border-soft);
+  border-radius: 7px;
+  padding: 3px 9px;
+  display: flex;
+  flex-direction: column;
+  min-width: 64px;
+}
+
+.stat-label {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.stat-pill strong {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.coins-pill strong { color: var(--accent-gold); }
+.score-pill strong { color: #ffffff; }
+.tier-pill strong { color: #8be8ff; font-size: 13px; }
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #272c3a;
+  border: 1px solid #41495e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  transition: transform 0.1s, border-color 0.15s, background 0.15s;
+}
+
+.icon-btn:hover {
+  border-color: var(--accent-amber);
+  background: #303748;
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.icon-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+.icon-btn .mute-x { display: none; }
+.icon-btn.is-muted .wave { display: none; }
+.icon-btn.is-muted .mute-x { display: inline; stroke: var(--danger); }
+
+.action-btn {
+  position: relative;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #e07b28 0%, #b34f12 100%);
+  border: 1px solid #ffb76b;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.badge {
+  background: #ff3636;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  border-radius: 999px;
+  padding: 1px 5px;
+}
+
+/* Sub HUD (Fever, Combo, Next) */
+#sub-hud {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.fever-box, .combo-box, .next-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  padding: 5px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.fever-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+#fever-label { color: var(--accent-amber); }
+#fever-val { color: var(--accent-gold); }
+
+.fever-track {
+  height: 8px;
+  background: #0d0f14;
+  border-radius: 99px;
+  overflow: hidden;
+  border: 1px solid #2b303d;
+}
+
+#fever-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff6a1f 0%, #ffd24d 100%);
+  border-radius: 99px;
+  transition: width 0.12s linear;
+}
+
+.fever-box.active {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 14px rgba(255, 145, 35, 0.35);
+}
+
+.combo-box {
+  min-width: 78px;
+  align-items: center;
+}
+
+.combo-lbl, .next-lbl {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+#hud-combo {
+  font-size: 16px;
+  font-weight: 900;
+  color: #e4e8f0;
+}
+
+.combo-box.hot #hud-combo {
+  color: var(--accent-gold);
+}
+
+.next-box {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+}
+
+.next-box .next-lbl {
+  display: none;
+}
+
+#next-canvas {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+#next-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+/* Canvas Area */
+#canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+#world {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Tutorial Banner (outside canvas flow so ingots & dropper stay 100% clear) */
+#tutorial-banner {
+  width: 100%;
+  background: rgba(24, 28, 38, 0.96);
+  border: 1.5px solid var(--accent-amber);
+  border-radius: 9px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+#tutorial-banner[hidden] { display: none; }
+
+#tutorial-step-badge {
+  background: var(--accent-amber);
+  color: #181008;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 7px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+#tutorial-text {
+  font-size: 12px;
+  line-height: 1.35;
+  flex: 1 1 auto;
+  color: #fff6e6;
+}
+
+#tutorial-skip {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid #3c4355;
+  flex-shrink: 0;
+}
+
+#tutorial-skip:hover { color: #fff; border-color: #77839e; }
+
+/* Toasts */
+#toasts {
+  position: absolute;
+  bottom: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 12;
+  width: 90%;
+}
+
+.toast {
+  background: rgba(20, 23, 30, 0.94);
+  border: 1.5px solid var(--accent-gold);
+  color: #fff7e0;
+  padding: 6px 13px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  animation: toast-in 0.2s ease-out;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Overlays */
+.overlay-screen {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 10, 14, 0.84);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 20;
+}
+
+.overlay-screen[hidden] { display: none; }
+
+.title-card, .modal-card {
+  width: min(100%, 400px);
+  max-height: 96%;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #212531 0%, #151820 100%);
+  border: 2px solid #8a5b36;
+  border-radius: 16px;
+  padding: 18px 18px 16px;
+  text-align: center;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+}
+
+.title-emblem {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+#title-art {
+  width: min(260px, 82%);
+  height: auto;
+}
+
+.game-title {
+  font-size: clamp(24px, 4.5vw, 34px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fff6cf 0%, #ffc457 55%, #d66818 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 6px;
+}
+
+.game-tagline {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.4;
+  margin-bottom: 14px;
+}
+
+.primary-btn {
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffab40 0%, #d95d14 100%);
+  border: 1.5px solid #ffe094;
+  color: #1c0f06;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  box-shadow: 0 6px 20px rgba(255, 118, 30, 0.4);
+  transition: transform 0.1s, filter 0.15s;
+}
+
+.primary-btn:hover { filter: brightness(1.08); }
+.primary-btn:active { transform: scale(0.98); }
+
+.secondary-btn {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #2b3140;
+  border: 1px solid #4d566e;
+  color: #f3f5f8;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.secondary-btn:hover { border-color: var(--accent-amber); }
+
+.how-grid {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+}
+
+.how-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: rgba(12, 14, 19, 0.55);
+  border: 1px solid #2b3140;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #dde2ec;
+  line-height: 1.3;
+}
+
+.how-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: #3d2a1d;
+  border: 1px solid var(--accent-amber);
+  color: var(--accent-gold);
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modal-card h2 {
+  font-size: 20px;
+  color: var(--accent-gold);
+  margin-bottom: 10px;
+}
+
+#modal-body {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e4e8f0;
+  white-space: pre-line;
+  margin-bottom: 14px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.summary-box {
+  background: #13161d;
+  border: 1px solid #303647;
+  border-radius: 8px;
+  padding: 8px 6px;
+}
+
+.summary-box span {
+  display: block;
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+}
+
+.summary-box strong {
+  font-size: 14px;
+  color: var(--accent-gold);
+}
+
+#modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Evolution Strip */
+#evo-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  padding: 4px 8px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.evo-node {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.42;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.evo-node.unlocked { opacity: 1; }
+.evo-node canvas { width: 22px; height: 22px; display: block; }
+.evo-arrow { font-size: 9px; color: #5f687a; }
+
+/* Right Shop Panel */
+#shop-panel {
+  width: 325px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #1b1f29 0%, #13161e 100%);
+  border: 1.5px solid var(--border-forge);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.shop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+#shop-title {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--accent-gold);
+}
+
+.shop-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.mobile-only { display: none; }
+
+.shop-wallet {
+  background: #11141c;
+  border: 1px solid #2e3445;
+  border-radius: 9px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wallet-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.wallet-row strong {
+  font-size: 15px;
+  color: var(--accent-gold);
+}
+
+.sub-row {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.sub-row strong {
+  font-size: 12px;
+  color: #7eeeff;
+}
+
+.upgrade-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.upgrade-row {
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  padding: 7px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.upgrade-row.affordable {
+  border-color: rgba(255, 166, 62, 0.72);
+  background: linear-gradient(90deg, rgba(255, 140, 35, 0.12) 0%, var(--bg-card) 70%);
+}
+
+.up-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.up-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.up-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.up-lv {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--accent-amber);
+  background: rgba(255, 148, 50, 0.16);
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.up-desc {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.25;
+}
+
+.up-buy-btn {
+  min-width: 72px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ff9e33 0%, #c85410 100%);
+  border: 1px solid #ffd588;
+  color: #180c04;
+  font-size: 11.5px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
+.up-buy-btn:disabled {
+  background: #282d3a;
+  border-color: #3c4254;
+  color: #8f96a8;
+  opacity: 0.72;
+}
+
+.prestige-card {
+  background: linear-gradient(135deg, #2b1a2f 0%, #1c1724 100%);
+  border: 1.5px solid #9e47cc;
+  border-radius: 10px;
+  padding: 9px 10px;
+  flex-shrink: 0;
+}
+
+.prestige-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #f3b5ff;
+  margin-bottom: 3px;
+}
+
+.prestige-desc {
+  font-size: 11px;
+  color: #d6c8e3;
+  line-height: 1.3;
+  margin-bottom: 7px;
+}
+
+.prestige-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #c65bff 0%, #7d24b8 100%);
+  border: 1px solid #f2bfff;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* Compact short landscape (e.g. 800x450, 821x462, 907x510) */
+@media (max-height: 540px) and (min-width: 720px) {
+  #app { padding: 4px; }
+  #game-layout { gap: 6px; }
+  #stage-col { gap: 4px; }
+  #hud-top { padding: 4px 8px; }
+  .stat-pill { padding: 2px 7px; min-width: 54px; }
+  .stat-pill strong { font-size: 13px; }
+  .stat-label { font-size: 9px; }
+  #sub-hud { gap: 6px; }
+  .fever-box, .combo-box, .next-box { padding: 3px 8px; }
+  #next-canvas { width: 28px; height: 28px; }
+  #tutorial-banner { padding: 4px 8px; }
+  #tutorial-text { font-size: 11px; }
+  #evo-strip { padding: 2px 6px; }
+  .evo-node canvas { width: 17px; height: 17px; }
+  #shop-panel { width: 278px; padding: 7px; gap: 5px; }
+  .upgrade-row { padding: 5px 7px; }
+  .prestige-card { padding: 6px 8px; }
+  .title-card { padding: 11px 14px; }
+  #title-art { width: 175px; }
+  .game-tagline { margin-bottom: 8px; font-size: 12px; }
+  .primary-btn { padding: 9px 14px; font-size: 15px; }
+  .how-grid { margin-top: 8px; gap: 4px; }
+  .how-item { padding: 4px 8px; font-size: 11px; }
+}
+
+/* Portrait / Narrow layout (Mobile & 768x1024, 390x844, 360x640) */
+@media (max-width: 759px), (max-aspect-ratio: 10/11) {
+  #app { padding: 5px; }
+  #hud-top { padding: 5px 7px; }
+  .stat-pill { min-width: 48px; padding: 2px 6px; }
+  .stat-pill strong { font-size: 12.5px; }
+  .tier-pill { display: none; }
+  .shop-toggle-btn[hidden] { display: inline-flex !important; }
+  .badge[hidden] { display: none !important; }
+  .mobile-only { display: inline-flex; }
+
+  #shop-panel {
+    position: fixed;
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: min(330px, calc(100vw - 16px));
+    z-index: 40;
+    transform: translateX(115%);
+    transition: transform 0.22s ease;
+    box-shadow: -10px 0 36px rgba(0, 0, 0, 0.8);
+  }
+
+  #shop-panel.open {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 430px) {
+  .best-pill { display: none; }
+  #next-name { display: none; }
+  .icon-btn { width: 29px; height: 29px; font-size: 12px; }
+  .action-btn { height: 29px; padding: 0 8px; font-size: 11px; }
+}
+
+</style>
+  </head>
+<body>
+  <div id="app">
+    <div id="game-layout">
+      <!-- Left / Center: Crucible Field + Top HUD -->
+      <div id="stage-col">
+        <header id="hud-top">
+          <div class="hud-stats">
+            <div class="stat-pill score-pill">
+              <span class="stat-label" data-i18n="score">SCORE</span>
+              <strong id="hud-score">0</strong>
+            </div>
+            <div class="stat-pill coins-pill">
+              <span class="stat-label" data-i18n="coins">COINS</span>
+              <strong id="hud-coins">0</strong>
+            </div>
+            <div class="stat-pill best-pill">
+              <span class="stat-label" data-i18n="best">BEST</span>
+              <strong id="hud-best">0</strong>
+            </div>
+            <div class="stat-pill tier-pill">
+              <span class="stat-label" data-i18n="highest">MAX ALLOY</span>
+              <strong id="hud-max-tier">-</strong>
+            </div>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-shop-toggle" class="action-btn shop-toggle-btn" type="button" hidden>
+              <span data-i18n="forgeShort">Forge</span>
+              <span id="shop-badge" class="badge" hidden>!</span>
+            </button>
+            <button id="btn-lang" class="icon-btn text-btn" type="button" aria-label="Language">EN</button>
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="Mute">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="spk" d="M4 9v6h4l5 4V5L8 9z"/>
+                <path class="wave" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path class="mute-x" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button id="btn-help" class="icon-btn" type="button" aria-label="Help">?</button>
+            <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div id="sub-hud">
+          <div class="fever-box" id="fever-box">
+            <div class="fever-head">
+              <span id="fever-label" data-i18n="fever">FEVER FURNACE</span>
+              <strong id="fever-val">0%</strong>
+            </div>
+            <div class="fever-track"><div id="fever-fill"></div></div>
+          </div>
+          <div class="combo-box" id="combo-box">
+            <span class="combo-lbl" data-i18n="combo">COMBO</span>
+            <strong id="hud-combo">x1.0</strong>
+          </div>
+          <div class="next-box">
+            <span class="next-lbl" data-i18n="next">NEXT</span>
+            <canvas id="next-canvas" width="52" height="52"></canvas>
+            <strong id="next-name">Iron</strong>
+          </div>
+        </div>
+
+        <!-- Compact Tutorial Guide Banner (outside canvas so gameplay view is 100% unobstructed) -->
+        <div id="tutorial-banner" hidden>
+          <div id="tutorial-step-badge">1/3</div>
+          <div id="tutorial-text"></div>
+          <button id="tutorial-skip" type="button" data-i18n="skip">Skip</button>
+        </div>
+
+        <div id="canvas-wrap">
+          <canvas id="world"></canvas>
+
+          <!-- Toast Layer -->
+          <div id="toasts"></div>
+
+          <!-- Title Overlay -->
+          <div id="title-overlay" class="overlay-screen">
+            <div class="title-card">
+              <div class="title-emblem">
+                <canvas id="title-art" width="320" height="110"></canvas>
+              </div>
+              <h1 class="game-title">ALLOY MERGE</h1>
+              <p class="game-tagline" id="title-tag" data-i18n="tagline">Drop molten ingots, chain metallic merges, and forge the Solar Core.</p>
+              <button id="btn-play" class="primary-btn pulse-btn" type="button" data-i18n="play">PLAY</button>
+              <div class="how-grid">
+                <div class="how-item"><span class="how-num">1</span><p data-i18n="how1">Move pointer or A/D to aim over the crucible.</p></div>
+                <div class="how-item"><span class="how-num">2</span><p data-i18n="how2">Click, tap, or press Space to drop an ingot.</p></div>
+                <div class="how-item"><span class="how-num">3</span><p data-i18n="how3">Merge matching alloys up 10 tiers &amp; upgrade your forge!</p></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modal Overlay (Pause / Game Over / Help / Prestige Confirm) -->
+          <div id="modal-overlay" class="overlay-screen" hidden>
+            <div class="modal-card">
+              <h2 id="modal-title">Paused</h2>
+              <div id="modal-body"></div>
+              <div id="modal-actions"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Evolution Strip -->
+        <div id="evo-strip" aria-label="Alloy Evolution Chain"></div>
+      </div>
+
+      <!-- Right / Drawer: Forge Factory Upgrades & Prestige -->
+      <aside id="shop-panel">
+        <div class="shop-header">
+          <div>
+            <h2 id="shop-title" data-i18n="forgeShop">FORGE WORKSHOP</h2>
+            <p class="shop-sub" id="shop-ember-line"></p>
+          </div>
+          <button id="btn-shop-close" class="icon-btn mobile-only" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <div class="shop-wallet">
+          <div class="wallet-row">
+            <span data-i18n="forgeCoins">Forge Coins</span>
+            <strong id="shop-coins">0</strong>
+          </div>
+          <div class="wallet-row sub-row">
+            <span data-i18n="prestigeBonus">Reforge Bonus</span>
+            <strong id="shop-prestige-mult">x1.00</strong>
+          </div>
+        </div>
+
+        <div id="upgrade-list" class="upgrade-list"></div>
+
+        <div id="prestige-card" class="prestige-card">
+          <div class="prestige-head">
+            <strong data-i18n="prestigeTitle">MASTERWORK REFORGE</strong>
+            <span id="prestige-embers">+0</span>
+          </div>
+          <p id="prestige-desc" class="prestige-desc"></p>
+          <button id="btn-prestige" class="prestige-btn" type="button" disabled data-i18n="prestigeBtn">Reforge Factory</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+/* CrazyGames SDK v3 wrapper + 3-tier resilient save fallback + frame-rate independent loop. */
+(function () {
+  'use strict';
+
+  var sdk = null;
+  var hooked = false;
+  var wantPlaying = false;
+  var sentPlaying = false;
+  var sentStartAt = 0;
+  var sentStopAt = 0;
+  var sendTimer = null;
+
+  var platformMute = false;
+  var adMuted = false;
+  var lastAdPlaying = false;
+  var muteListeners = [];
+  var adListeners = [];
+
+  var loadStarted = false;
+  var loadStopped = false;
+  var loadSentStart = false;
+  var loadSentStop = false;
+
+  var lsOk = true;
+  var ssOk = true;
+  var memStore = {};
+  var storageTier = 'localStorage';
+
+  var telemetry = {
+    sdkAvailable: false,
+    initialized: false,
+    loadingStartCount: 0,
+    loadingStopCount: 0,
+    gameplayStartCount: 0,
+    gameplayStopCount: 0,
+    happytimeCount: 0,
+    adRequestCount: 0,
+    lastAdEvent: null
+  };
+
+  function callSdk(fn) {
+    try {
+      if (sdk) return fn(sdk);
+    } catch (e) {}
+    return undefined;
+  }
+
+  function sendLoadingSignals() {
+    if (!sdk) return;
+    if (loadStarted && !loadSentStart) {
+      loadSentStart = true;
+      telemetry.loadingStartCount++;
+      callSdk(function (k) {
+        if (k.game && k.game.loadingStart) k.game.loadingStart();
+      });
+    }
+    if (loadStopped && !loadSentStop) {
+      loadSentStop = true;
+      telemetry.loadingStopCount++;
+      callSdk(function (k) {
+        if (k.game && k.game.loadingStop) k.game.loadingStop();
+      });
+    }
+  }
+
+  function notifyMute() {
+    var m = Platform.muted();
+    for (var i = 0; i < muteListeners.length; i++) {
+      try { muteListeners[i](m); } catch (e) {}
+    }
+  }
+
+  function notifyAd(isPlaying) {
+    for (var i = 0; i < adListeners.length; i++) {
+      try { adListeners[i](isPlaying); } catch (e) {}
+    }
+  }
+
+  function applySettings(st) {
+    var nextMute = !!(st && st.muteAudio);
+    if (nextMute !== platformMute) {
+      platformMute = nextMute;
+      notifyMute();
+    }
+  }
+
+  function setupSdk(S) {
+    if (hooked || !S) return;
+    hooked = true;
+    sdk = S;
+    telemetry.sdkAvailable = true;
+    telemetry.initialized = true;
+
+    callSdk(function (k) {
+      if (k.game && k.game.settings) {
+        platformMute = !!(k.game.settings.muteAudio);
+        notifyMute();
+      }
+      if (k.game && k.game.addSettingsChangeListener) {
+        k.game.addSettingsChangeListener(applySettings);
+      }
+    });
+
+    flushGameplay();
+    sendLoadingSignals();
+  }
+
+  function flushGameplay() {
+    if (sendTimer) {
+      clearTimeout(sendTimer);
+      sendTimer = null;
+    }
+    if (!sdk || sentPlaying === wantPlaying) return;
+    var now = Date.now();
+    var last = wantPlaying ? sentStartAt : sentStopAt;
+    var wait = 1050 - (now - last);
+    if (wait > 0) {
+      sendTimer = setTimeout(flushGameplay, wait);
+      return;
+    }
+    sentPlaying = wantPlaying;
+    if (wantPlaying) sentStartAt = now;
+    else sentStopAt = now;
+
+    callSdk(function (k) {
+      if (!k.game) return;
+      if (wantPlaying && k.game.gameplayStart) {
+        telemetry.gameplayStartCount++;
+        k.game.gameplayStart();
+      } else if (!wantPlaying && k.game.gameplayStop) {
+        telemetry.gameplayStopCount++;
+        k.game.gameplayStop();
+      }
+    });
+  }
+
+  function syncAdPlaying() {
+    var nowAd = !!(sdk && sdk.ad && sdk.ad.isAdPlaying);
+    if (nowAd !== lastAdPlaying) {
+      lastAdPlaying = nowAd;
+      adMuted = nowAd;
+      if (nowAd) {
+        wantPlaying = false;
+        flushGameplay();
+      }
+      notifyMute();
+      notifyAd(nowAd);
+    }
+  }
+
+  var lastHappy = 0;
+
+  var Platform = {
+    init: function () {
+      var S = window.CrazyGames && window.CrazyGames.SDK;
+      if (!S || typeof S.init !== 'function') {
+        return Promise.resolve(false);
+      }
+      telemetry.sdkAvailable = true;
+      var started;
+      try {
+        started = Promise.resolve(S.init()).then(function () {
+          setupSdk(S);
+          return true;
+        });
+      } catch (e) {
+        started = Promise.resolve(false);
+      }
+      return Promise.race([
+        started.catch(function () { return false; }),
+        new Promise(function (resolve) { setTimeout(function () { resolve(false); }, 2500); })
+      ]).then(function () {
+        if (sdk) setupSdk(sdk);
+        return !!sdk;
+      });
+    },
+
+    loading: function (isStarting) {
+      if (isStarting) loadStarted = true;
+      else loadStopped = true;
+      sendLoadingSignals();
+    },
+
+    gameplay: function (active) {
+      wantPlaying = !!active;
+      flushGameplay();
+    },
+
+    flushStop: function () {
+      if (wantPlaying || sentPlaying) {
+        wantPlaying = false;
+        flushGameplay();
+      }
+    },
+
+    happytime: function () {
+      var now = Date.now();
+      if (now - lastHappy < 1500) return;
+      lastHappy = now;
+      callSdk(function (k) {
+        if (k.game && k.game.happytime) {
+          telemetry.happytimeCount++;
+          k.game.happytime();
+        }
+      });
+    },
+
+    hasAdSdk: function () {
+      return !!(sdk && sdk.ad && typeof sdk.ad.requestAd === 'function');
+    },
+
+    showAd: function (type, cb) {
+      cb = cb || {};
+      if (!sdk || !sdk.ad || typeof sdk.ad.requestAd !== 'function') {
+        telemetry.lastAdEvent = 'unavailable';
+        if (cb.adError) cb.adError(new Error('SDK ad unavailable'));
+        else if (cb.adFinished) cb.adFinished();
+        return;
+      }
+      telemetry.adRequestCount++;
+      try {
+        sdk.ad.requestAd(type || 'midgame', {
+          adStarted: function () {
+            telemetry.lastAdEvent = 'adStarted';
+            adMuted = true;
+            lastAdPlaying = true;
+            Platform.flushStop();
+            notifyMute();
+            notifyAd(true);
+            if (cb.adStarted) cb.adStarted();
+          },
+          adFinished: function () {
+            telemetry.lastAdEvent = 'adFinished';
+            adMuted = false;
+            lastAdPlaying = false;
+            notifyMute();
+            notifyAd(false);
+            if (cb.adFinished) cb.adFinished();
+          },
+          adError: function (err) {
+            telemetry.lastAdEvent = 'adError';
+            adMuted = false;
+            lastAdPlaying = false;
+            notifyMute();
+            notifyAd(false);
+            if (cb.adError) cb.adError(err);
+            else if (cb.adFinished) cb.adFinished();
+          }
+        });
+      } catch (e) {
+        telemetry.lastAdEvent = 'adError';
+        adMuted = false;
+        lastAdPlaying = false;
+        notifyMute();
+        notifyAd(false);
+        if (cb.adError) cb.adError(e);
+      }
+    },
+
+    muted: function () {
+      return !!(platformMute || adMuted || (sdk && sdk.ad && sdk.ad.isAdPlaying));
+    },
+
+    isAdActive: function () {
+      return !!(adMuted || (sdk && sdk.ad && sdk.ad.isAdPlaying));
+    },
+
+    onMute: function (fn) {
+      if (typeof fn === 'function') muteListeners.push(fn);
+    },
+
+    onAd: function (fn) {
+      if (typeof fn === 'function') adListeners.push(fn);
+    },
+
+    /* 3-tier resilient storage: localStorage -> sessionStorage -> in-memory */
+    load: function (key) {
+      if (lsOk) {
+        try {
+          var v = window.localStorage.getItem(key);
+          storageTier = 'localStorage';
+          return v;
+        } catch (e) {
+          lsOk = false;
+        }
+      }
+      if (ssOk) {
+        try {
+          var sv = window.sessionStorage.getItem(key);
+          storageTier = 'sessionStorage';
+          return sv;
+        } catch (e) {
+          ssOk = false;
+        }
+      }
+      storageTier = 'memory';
+      return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : null;
+    },
+
+    save: function (key, value) {
+      var str = String(value);
+      if (lsOk) {
+        try {
+          window.localStorage.setItem(key, str);
+          storageTier = 'localStorage';
+          return true;
+        } catch (e) {
+          lsOk = false;
+        }
+      }
+      if (ssOk) {
+        try {
+          window.sessionStorage.setItem(key, str);
+          storageTier = 'sessionStorage';
+          return true;
+        } catch (e) {
+          ssOk = false;
+        }
+      }
+      storageTier = 'memory';
+      memStore[key] = str;
+      return true;
+    },
+
+    storageTier: function () {
+      return storageTier;
+    },
+
+    telemetry: function () {
+      return Object.assign({}, telemetry, {
+        platformMute: platformMute,
+        adMuted: adMuted,
+        wantPlaying: wantPlaying,
+        sentPlaying: sentPlaying,
+        storageTier: storageTier
+      });
+    },
+
+    loop: function (step, draw, onAway) {
+      var last = performance.now();
+      var alive = true;
+      function frame(now) {
+        if (!alive) return;
+        requestAnimationFrame(frame);
+        syncAdPlaying();
+        var dt = (now - last) / 1000;
+        last = now;
+        if (dt <= 0) return;
+        if (dt > 5) {
+          if (onAway) onAway(dt);
+          dt = 0.016;
+        }
+        if (dt > 0.08) dt = 0.08;
+        step(dt);
+        draw();
+      }
+      requestAnimationFrame(frame);
+      return function () { alive = false; };
+    }
+  };
+
+  window.Platform = Platform;
+})();
+
+</script>
+  <script>
+/* Internationalization: English default, auto-Japanese when navigator.language is ja* or ?lang=ja, manual toggle supported. */
+(function () {
+  'use strict';
+
+  var STRINGS = {
+    en: {
+      score: 'SCORE',
+      coins: 'COINS',
+      best: 'BEST',
+      highest: 'MAX ALLOY',
+      fever: 'FEVER FURNACE',
+      combo: 'COMBO',
+      next: 'NEXT',
+      forgeShort: 'Forge',
+      forgeShop: 'FORGE WORKSHOP',
+      forgeCoins: 'Forge Coins',
+      prestigeBonus: 'Reforge Bonus',
+      prestigeTitle: 'MASTERWORK REFORGE',
+      prestigeBtn: 'Reforge Factory',
+      tagline: 'Drop molten ingots, chain metallic merges, and forge the Solar Core.',
+      play: 'PLAY',
+      how1: 'Move pointer or A/D to aim over the crucible.',
+      how2: 'Click, tap, or press Space to drop an ingot.',
+      how3: 'Merge matching alloys up 10 tiers & upgrade your forge!',
+      skip: 'Skip',
+      tut1: 'Move over the crucible and click or press Space to drop your first ingot!',
+      tut2: 'Drop matching ingots together so they touch and evolve into a higher alloy!',
+      tut3: 'Spend Forge Coins in the Workshop to unlock auto-conveyors & merge drones!',
+      paused: 'FORGE PAUSED',
+      resume: 'Resume',
+      retry: 'New Crucible',
+      gameOver: 'CRUCIBLE OVERFLOW!',
+      finalScore: 'Final Score',
+      earnedCoins: 'Run Coins',
+      bestAlloy: 'Best Alloy',
+      watchAdBlast: 'Melt Top Layer (Ad)',
+      adUnavailable: 'Ad unavailable right now.',
+      helpTitle: 'HOW TO PLAY',
+      helpBody:
+        'Drop alloy ingots into the heated crucible. When two identical ingots touch, they fuse into the next tier!\n\n' +
+        '• Keep ingots below the red overflow line.\n' +
+        '• Rapid chains build Combo Multipliers and charge Fever Furnace (x2+ output).\n' +
+        '• Invest Forge Coins into permanent Workshop upgrades & Masterwork Reforge.\n\n' +
+        'Controls: Mouse/Touch drag & click to drop, A/D or Left/Right + Space/Down, P or Esc to pause.',
+      close: 'Close',
+      dangerWarn: 'OVERFLOW WARNING!',
+      feverActive: 'FEVER ACTIVE!',
+      supernova: 'SOLAR SUPERNOVA!',
+      prestigeReady: 'Gain +{n} Star Embers (+{pct}% permanent Coins & Score). Resets crucible & upgrades.',
+      prestigeLocked: 'Reach Platinum (Tier 6) or 15,000 Score in a run to unlock Masterwork Reforge.',
+      prestigeConfirmTitle: 'MASTERWORK REFORGE?',
+      prestigeConfirmBody: 'Reset current crucible and workshop levels to claim +{n} Star Embers (+{pct}% permanent boost)?',
+      confirmReforge: 'Reforge Now!',
+      cancel: 'Cancel',
+      emberLine: 'Star Embers: {n} (+{pct}% Yield)',
+      lv: 'Lv.',
+      max: 'MAX',
+      buy: 'Forge',
+      effect: 'Effect',
+      tiers: ['Iron', 'Copper', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Titanium', 'Mithril', 'Aether', 'Solar Core'],
+      upgrades: {
+        conveyor: {
+          name: 'Auto Conveyor',
+          desc: 'Belt automatically feeds ingots every {v}s'
+        },
+        drone: {
+          name: 'Merge Drone',
+          desc: 'Arc-welds matching nearby ingots every {v}s'
+        },
+        crucible: {
+          name: 'Crucible Expansion',
+          desc: '+{v}px deeper furnace & +{g}s overflow grace'
+        },
+        rareOre: {
+          name: 'Rare Ore Vein',
+          desc: '{v}% chance to drop higher tier ingots'
+        },
+        comboAmp: {
+          name: 'Combo Amplifier',
+          desc: '+{v}% bonus per chain & +{t}s window'
+        },
+        feverCore: {
+          name: 'Fever Overdrive',
+          desc: '{v}s Fever duration & x{m} Fever output'
+        }
+      },
+      toastUpgrade: 'Upgraded {name} to Lv.{lv}!',
+      toastReforge: 'Reforged! +{n} Star Embers gained!',
+      toastFever: 'FORGE FEVER! Output multiplied!',
+      toastSolar: 'SOLAR CORE FORGED!',
+      toastMelt: 'Top layer melted clear!'
+    },
+    ja: {
+      score: 'スコア',
+      coins: '鍛造コイン',
+      best: 'ハイスコア',
+      highest: '最高合金',
+      fever: 'フィーバー炉',
+      combo: 'コンボ',
+      next: '次回',
+      forgeShort: '工房',
+      forgeShop: '鍛冶工房',
+      forgeCoins: '所持コイン',
+      prestigeBonus: '再鍛造倍率',
+      prestigeTitle: 'マスター再鍛造',
+      prestigeBtn: '工房を再鍛造',
+      tagline: '溶融インゴットを落とし、連鎖マージで究極のソーラーコアを鍛え上げろ。',
+      play: 'プレイ開始',
+      how1: 'マウス移動または A/D で炉盤の上を狙う。',
+      how2: 'クリック・タップ・Space でインゴット投下。',
+      how3: '同種を重ねて10段階へ進化＆鍛冶工場を強化！',
+      skip: '閉じる',
+      tut1: '炉盤の上でクリック（またはSpace）して最初のインゴットを落とそう！',
+      tut2: '同じ種類のインゴットをぶつけて上位の合金へ進化させよう！',
+      tut3: '稼いだコインで「自動コンベア」や「自動マージドローン」を強化！',
+      paused: '一時停止中',
+      resume: '再開する',
+      retry: '新しく始める',
+      gameOver: '炉盤オーバーフロー！',
+      finalScore: '最終スコア',
+      earnedCoins: '今回獲得コイン',
+      bestAlloy: '最高到達合金',
+      watchAdBlast: '上層を溶融除去 (広告)',
+      adUnavailable: '現在広告を利用できません。',
+      helpTitle: '遊び方',
+      helpBody:
+        '合金インゴットを炉盤に落とし、同じ種類同士を接触させて次の段階へマージ進化させよう！\n\n' +
+        '・上部の赤い警戒ラインを越えて積み上がるとゲームオーバー。\n' +
+        '・連続マージでコンボ倍率とフィーバー炉ゲージが急上昇！\n' +
+        '・鍛造コインで恒久アップグレードを購入し、プレステージ再鍛造で永久倍率を獲得。\n\n' +
+        '操作: マウス/タッチ移動＋クリックで投下、A/D・左右キー＋Space/下で投下、P/Escでポーズ。',
+      close: '閉じる',
+      dangerWarn: '溢れ警戒中！',
+      feverActive: 'フィーバー発動中！',
+      supernova: 'ソーラー超新星！',
+      prestigeReady: '星の熾火 +{n} 個獲得（永久コイン＆スコア +{pct}%）。盤面と工房Lvはリセット。',
+      prestigeLocked: '1ランで「白金 (Tier 6)」到達またはスコア 15,000 以上で解放。',
+      prestigeConfirmTitle: 'マスター再鍛造を実行？',
+      prestigeConfirmBody: '現在の炉盤と工房レベルをリセットし、星の熾火 +{n} 個（永久 +{pct}%）を獲得しますか？',
+      confirmReforge: '再鍛造する！',
+      cancel: 'キャンセル',
+      emberLine: '星の熾火: {n}個 (永久 +{pct}%)',
+      lv: 'Lv.',
+      max: 'MAX',
+      buy: '強化',
+      effect: '効果',
+      tiers: ['鉄', '銅', '青銅', '銀', '金', '白金', 'チタン', 'ミスリル', 'エーテル', 'ソーラーコア'],
+      upgrades: {
+        conveyor: {
+          name: 'コンベア自動生成',
+          desc: '{v}秒ごとに自動でインゴットを供給・投下'
+        },
+        drone: {
+          name: '自動マージドローン',
+          desc: '{v}秒ごとに近くの同種合金を自動溶接マージ'
+        },
+        crucible: {
+          name: '炉心拡張',
+          desc: '炉盤深さ +{v}px ＆ 溢れ猶予 +{g}秒'
+        },
+        rareOre: {
+          name: 'レア鉱石率',
+          desc: '初期ドロップ上位鉱石の出現率 {v}%'
+        },
+        comboAmp: {
+          name: 'コンボ倍率',
+          desc: '連鎖ボーナス +{v}% ＆ 受付 +{t}秒'
+        },
+        feverCore: {
+          name: 'フィーバー延長',
+          desc: '継続 {v}秒 ＆ フィーバー倍率 x{m}'
+        }
+      },
+      toastUpgrade: '{name} を Lv.{lv} に強化！',
+      toastReforge: '再鍛造完了！星の熾火 +{n} 獲得！',
+      toastFever: 'フィーバー炉全開！獲得倍率アップ！',
+      toastSolar: 'ソーラーコア誕生！',
+      toastMelt: '上層インゴットを溶融除去！'
+    }
+  };
+
+  function detectLang() {
+    var saved = null;
+    if (window.Platform) {
+      saved = window.Platform.load('alloy_merge_lang');
+    }
+    var params = new URLSearchParams(window.location.search);
+    var q = params.get('lang');
+    if (q === 'ja' || q === 'en') return q;
+    if (saved === 'ja' || saved === 'en') return saved;
+
+    var langs = [];
+    if (Array.isArray(navigator.languages) && navigator.languages.length) {
+      langs = navigator.languages;
+    } else if (navigator.language) {
+      langs = [navigator.language];
+    }
+    if (langs.length > 0 && String(langs[0]).toLowerCase().indexOf('ja') === 0) {
+      return 'ja';
+    }
+    return 'en';
+  }
+
+  var currentLang = detectLang();
+
+  function format(str, vars) {
+    if (!vars) return str;
+    return String(str).replace(/\{(\w+)\}/g, function (_, k) {
+      return Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : '{' + k + '}';
+    });
+  }
+
+  var I18n = {
+    lang: function () {
+      return currentLang;
+    },
+    setLang: function (lang) {
+      if (lang !== 'en' && lang !== 'ja') return;
+      currentLang = lang;
+      if (window.Platform) window.Platform.save('alloy_merge_lang', lang);
+      document.documentElement.lang = lang;
+      I18n.applyDom();
+    },
+    toggle: function () {
+      I18n.setLang(currentLang === 'en' ? 'ja' : 'en');
+      return currentLang;
+    },
+    t: function (key, vars) {
+      var pack = STRINGS[currentLang] || STRINGS.en;
+      var val = Object.prototype.hasOwnProperty.call(pack, key) ? pack[key] : STRINGS.en[key];
+      if (val === undefined) return key;
+      return typeof val === 'string' ? format(val, vars) : val;
+    },
+    tierName: function (tier) {
+      var list = I18n.t('tiers');
+      return list[tier] || ('Tier ' + (tier + 1));
+    },
+    upgradeText: function (id, vars) {
+      var pack = (STRINGS[currentLang] && STRINGS[currentLang].upgrades) || STRINGS.en.upgrades;
+      var item = pack[id] || STRINGS.en.upgrades[id];
+      return {
+        name: item.name,
+        desc: format(item.desc, vars)
+      };
+    },
+    applyDom: function () {
+      var nodes = document.querySelectorAll('[data-i18n]');
+      for (var i = 0; i < nodes.length; i++) {
+        var k = nodes[i].getAttribute('data-i18n');
+        var v = I18n.t(k);
+        if (typeof v === 'string') nodes[i].textContent = v;
+      }
+      var btn = document.getElementById('btn-lang');
+      if (btn) btn.textContent = currentLang === 'en' ? 'EN' : 'JP';
+    }
+  };
+
+  document.documentElement.lang = currentLang;
+  window.I18n = I18n;
+})();
+
+</script>
+  <script>
+/* Pure simulation & economy engine for Alloy Merge (DOM-free, shared by browser & Node balance tests). */
+(function (root) {
+  'use strict';
+
+  var BASE_W = 460;
+  var BASE_H = 580;
+  var DANGER_Y = 96;
+  var DROP_Y = 44;
+  var GRAVITY = 1280;
+  var SUBSTEPS = 6;
+
+  var TIERS = [
+    { tier: 0, key: 'iron',     r: 18, score: 10,    coins: 2,    sides: 6,  cTop: '#a2b0bf', cMid: '#586472', cBot: '#293038', rim: '#cdd9e6', glow: 'rgba(160,185,210,0.35)' },
+    { tier: 1, key: 'copper',   r: 23, score: 25,    coins: 4,    sides: 6,  cTop: '#ffab73', cMid: '#cf5c24', cBot: '#66240a', rim: '#ffd4b0', glow: 'rgba(245,130,65,0.45)' },
+    { tier: 2, key: 'bronze',   r: 29, score: 55,    coins: 9,    sides: 8,  cTop: '#f2cc7c', cMid: '#a87528', cBot: '#4d3209', rim: '#ffebba', glow: 'rgba(235,180,80,0.48)' },
+    { tier: 3, key: 'silver',   r: 36, score: 120,   coins: 20,   sides: 8,  cTop: '#ffffff', cMid: '#b5c8db', cBot: '#5c6f82', rim: '#ffffff', glow: 'rgba(210,235,255,0.58)' },
+    { tier: 4, key: 'gold',     r: 44, score: 260,   coins: 44,   sides: 8,  cTop: '#fff394', cMid: '#f2a918', cBot: '#8f4f05', rim: '#fffad1', glow: 'rgba(255,205,45,0.68)' },
+    { tier: 5, key: 'platinum', r: 52, score: 560,   coins: 96,   sides: 10, cTop: '#f2fdff', cMid: '#6fdcf2', cBot: '#1d6f8a', rim: '#e6ffff', glow: 'rgba(105,228,255,0.72)' },
+    { tier: 6, key: 'titanium', r: 61, score: 1200,  coins: 210,  sides: 10, cTop: '#c6b0ff', cMid: '#6847bd', cBot: '#241454', rim: '#e8dbff', glow: 'rgba(165,130,255,0.72)' },
+    { tier: 7, key: 'mithril',  r: 71, score: 2600,  coins: 460,  sides: 12, cTop: '#a8ffe4', cMid: '#18c991', cBot: '#08593f', rim: '#defff4', glow: 'rgba(45,245,185,0.78)' },
+    { tier: 8, key: 'aether',   r: 82, score: 5800,  coins: 1050, sides: 12, cTop: '#ffa8f6', cMid: '#b52be6', cBot: '#3c095e', rim: '#ffe0fc', glow: 'rgba(238,100,255,0.84)' },
+    { tier: 9, key: 'solar',    r: 94, score: 14000, coins: 2600, sides: 12, cTop: '#ffffff', cMid: '#ff951c', cBot: '#c71d00', rim: '#fff7ad', glow: 'rgba(255,145,25,0.95)' }
+  ];
+
+  var UPGRADE_DEFS = [
+    { id: 'conveyor',  maxLv: 10, baseCost: 25, costMult: 2.25 },
+    { id: 'drone',     maxLv: 8,  baseCost: 60, costMult: 2.45 },
+    { id: 'crucible',  maxLv: 5,  baseCost: 45, costMult: 2.65 },
+    { id: 'rareOre',   maxLv: 8,  baseCost: 35, costMult: 2.35 },
+    { id: 'comboAmp',  maxLv: 10, baseCost: 22, costMult: 2.15 },
+    { id: 'feverCore', maxLv: 8,  baseCost: 50, costMult: 2.35 }
+  ];
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function upgradeCost(id, lv) {
+    var def = null;
+    for (var i = 0; i < UPGRADE_DEFS.length; i++) {
+      if (UPGRADE_DEFS[i].id === id) { def = UPGRADE_DEFS[i]; break; }
+    }
+    if (!def || lv >= def.maxLv) return Infinity;
+    return Math.round(def.baseCost * Math.pow(def.costMult, lv));
+  }
+
+  function upgradeStats(st) {
+    var u = st.upgrades;
+    var convLv = u.conveyor || 0;
+    var droneLv = u.drone || 0;
+    var crucLv = u.crucible || 0;
+    var rareLv = u.rareOre || 0;
+    var comboLv = u.comboAmp || 0;
+    var feverLv = u.feverCore || 0;
+
+    return {
+      conveyorInterval: convLv > 0 ? Math.max(4.0, 11.2 - (convLv - 1) * 0.8) : 0,
+      droneInterval: droneLv > 0 ? Math.max(5.0, 12.0 - (droneLv - 1) * 1.0) : 0,
+      droneCount: droneLv > 0 ? 1 + Math.floor((droneLv - 1) / 3) : 0,
+      fieldHeight: BASE_H + crucLv * 20,
+      dangerGrace: 2.6 + crucLv * 0.45,
+      rareChancePct: rareLv * 4,
+      comboStepPct: 18 + comboLv * 6,
+      comboWindow: 1.35 + comboLv * 0.10,
+      feverDuration: 7.0 + feverLv * 1.2,
+      feverMult: 2.0 + feverLv * 0.2,
+      feverChargeMult: 1.0 + feverLv * 0.1,
+      prestigeMult: 1 + (st.embers || 0) * 0.25
+    };
+  }
+
+  function upgradeDisplayVars(st, id) {
+    var u = st.upgrades;
+    var lv = u[id] || 0;
+    if (id === 'conveyor') {
+      return { v: lv > 0 ? Math.max(4.0, 11.2 - (lv - 1) * 0.8).toFixed(1) : '—' };
+    }
+    if (id === 'drone') {
+      return { v: lv > 0 ? Math.max(5.0, 12.0 - (lv - 1) * 1.0).toFixed(1) : '—' };
+    }
+    if (id === 'crucible') {
+      return { v: lv * 20, g: (lv * 0.45).toFixed(2) };
+    }
+    if (id === 'rareOre') {
+      return { v: lv * 4 };
+    }
+    if (id === 'comboAmp') {
+      return { v: 18 + lv * 6, t: (lv * 0.10).toFixed(2) };
+    }
+    if (id === 'feverCore') {
+      return { v: (7.0 + lv * 1.2).toFixed(1), m: (2.0 + lv * 0.2).toFixed(2) };
+    }
+    return {};
+  }
+
+  function pickDropTier(st, rng) {
+    var rfn = rng || Math.random;
+    var rareLv = st.upgrades.rareOre || 0;
+    var roll = rfn() * 100;
+    var rarePct = rareLv * 4;
+    if (roll < rarePct * 0.55 && rareLv >= 2) return 3; // Silver rare drop
+    if (roll < 12 + rarePct) return 2; // Bronze
+    if (roll < 46 + rarePct * 0.4) return 1; // Copper
+    return 0; // Iron
+  }
+
+  function createState(persisted) {
+    persisted = persisted || {};
+    var embers = persisted.embers || 0;
+    var up = Object.assign({
+      conveyor: 0,
+      drone: 0,
+      crucible: 0,
+      rareOre: 0,
+      comboAmp: 0,
+      feverCore: 0
+    }, persisted.upgrades || {});
+
+    var starterCoins = persisted.coins !== undefined ? persisted.coins : embers * 15;
+
+    var st = {
+      width: BASE_W,
+      height: BASE_H + (up.crucible || 0) * 20,
+      dangerY: DANGER_Y,
+      dropY: DROP_Y,
+      score: 0,
+      bestScore: persisted.bestScore || 0,
+      coins: starterCoins,
+      runCoins: 0,
+      totalMerges: 0,
+      maxTier: 0,
+      allTimeMaxTier: persisted.allTimeMaxTier || 0,
+      embers: embers,
+      upgrades: up,
+      bodies: [],
+      nextBodyId: 1,
+      aimX: BASE_W / 2,
+      currentTier: 0,
+      nextTier: 1,
+      dropCooldown: 0,
+      combo: 0,
+      comboTimer: 0,
+      fever: 0,
+      feverTimer: 0,
+      dangerTimer: 0,
+      dangerLevel: 0,
+      conveyorTimer: 0,
+      conveyorPulse: 0,
+      droneTimer: 0,
+      drones: [],
+      gameOver: false,
+      paused: false,
+      dropsCount: 0,
+      mergesCount: 0,
+      events: [],
+      activeBeams: []
+    };
+
+    st.currentTier = pickDropTier(st);
+    st.nextTier = pickDropTier(st);
+    syncDrones(st);
+    return st;
+  }
+
+  function syncDrones(st) {
+    var d = upgradeStats(st);
+    while (st.drones.length < d.droneCount) {
+      var idx = st.drones.length;
+      st.drones.push({
+        x: st.width * (0.25 + idx * 0.25),
+        y: 66 + (idx % 2) * 14,
+        phase: idx * 2.1,
+        targetX: st.width * 0.5,
+        targetY: 70
+      });
+    }
+    if (st.drones.length > d.droneCount) {
+      st.drones.length = d.droneCount;
+    }
+  }
+
+  function exportPersistence(st) {
+    return {
+      bestScore: Math.max(st.bestScore || 0, st.score || 0),
+      coins: Math.floor(st.coins || 0),
+      embers: st.embers || 0,
+      allTimeMaxTier: Math.max(st.allTimeMaxTier || 0, st.maxTier || 0),
+      upgrades: Object.assign({}, st.upgrades)
+    };
+  }
+
+  function potentialEmbers(st) {
+    if (st.maxTier < 5 && st.score < 15000) return 0;
+    var base = Math.floor(Math.pow(Math.max(0, st.score) / 12000, 0.42));
+    var tierBonus = Math.max(0, st.maxTier - 4);
+    return Math.max(1, base + tierBonus);
+  }
+
+  function canReforge(st) {
+    return potentialEmbers(st) > 0;
+  }
+
+  function performReforge(st) {
+    var gain = potentialEmbers(st);
+    if (gain <= 0) return 0;
+    var nextEmbers = (st.embers || 0) + gain;
+    var best = Math.max(st.bestScore || 0, st.score || 0);
+    var allMax = Math.max(st.allTimeMaxTier || 0, st.maxTier || 0);
+    var fresh = createState({
+      bestScore: best,
+      allTimeMaxTier: allMax,
+      embers: nextEmbers,
+      coins: nextEmbers * 15,
+      upgrades: {
+        conveyor: 0,
+        drone: 0,
+        crucible: 0,
+        rareOre: 0,
+        comboAmp: 0,
+        feverCore: 0
+      }
+    });
+    Object.keys(fresh).forEach(function (k) { st[k] = fresh[k]; });
+    st.events.push({ type: 'reforge', embers: gain });
+    return gain;
+  }
+
+  function startNewRun(st) {
+    var saved = exportPersistence(st);
+    var fresh = createState(saved);
+    Object.keys(fresh).forEach(function (k) { st[k] = fresh[k]; });
+    return st;
+  }
+
+  function setAim(st, x) {
+    var tierDef = TIERS[st.currentTier] || TIERS[0];
+    var pad = tierDef.r + 6;
+    st.aimX = clamp(x, pad, st.width - pad);
+  }
+
+  function spawnIngot(st, tier, x, y, vx, vy, isAuto) {
+    var def = TIERS[clamp(tier, 0, TIERS.length - 1)];
+    var safeX = clamp(x, def.r + 4, st.width - def.r - 4);
+    var body = {
+      id: st.nextBodyId++,
+      tier: def.tier,
+      x: safeX,
+      y: y,
+      vx: vx || 0,
+      vy: vy || 0,
+      r: def.r,
+      angle: (Math.random() - 0.5) * 0.35,
+      angVel: (Math.random() - 0.5) * 0.8,
+      age: 0,
+      spawnScale: 0.45,
+      flash: 0.35,
+      merging: false
+    };
+    st.bodies.push(body);
+    st.maxTier = Math.max(st.maxTier, def.tier);
+    st.allTimeMaxTier = Math.max(st.allTimeMaxTier, def.tier);
+    st.events.push({ type: 'drop', tier: def.tier, x: safeX, y: y, auto: !!isAuto });
+    return body;
+  }
+
+  function dropCurrent(st, rng) {
+    if (st.gameOver || st.paused || st.dropCooldown > 0) return null;
+    var d = upgradeStats(st);
+    var tier = st.currentTier;
+    var def = TIERS[tier];
+    var x = clamp(st.aimX, def.r + 4, st.width - def.r - 4);
+    var body = spawnIngot(st, tier, x, st.dropY, (Math.random() - 0.5) * 8, 40, false);
+    st.dropsCount++;
+    st.currentTier = st.nextTier;
+    st.nextTier = pickDropTier(st, rng);
+    st.dropCooldown = st.feverTimer > 0 ? 0.20 : 0.30;
+    // Slight nudge to keep aim inside new radius
+    setAim(st, st.aimX);
+    void d;
+    return body;
+  }
+
+  function buyUpgrade(st, id) {
+    var def = null;
+    for (var i = 0; i < UPGRADE_DEFS.length; i++) {
+      if (UPGRADE_DEFS[i].id === id) { def = UPGRADE_DEFS[i]; break; }
+    }
+    if (!def) return false;
+    var lv = st.upgrades[id] || 0;
+    if (lv >= def.maxLv) return false;
+    var cost = upgradeCost(id, lv);
+    if (st.coins < cost) return false;
+
+    st.coins -= cost;
+    st.upgrades[id] = lv + 1;
+
+    var d = upgradeStats(st);
+    st.height = d.fieldHeight;
+    syncDrones(st);
+    st.events.push({ type: 'upgrade', id: id, lv: lv + 1, cost: cost });
+    return true;
+  }
+
+  function meltTopLayer(st) {
+    if (st.bodies.length === 0) return 0;
+    var sorted = st.bodies.slice().sort(function (a, b) { return a.y - b.y; });
+    var removeCount = Math.max(2, Math.ceil(sorted.length * 0.38));
+    var removeIds = {};
+    var bonusCoins = 0;
+    for (var i = 0; i < removeCount && i < sorted.length; i++) {
+      var b = sorted[i];
+      removeIds[b.id] = true;
+      bonusCoins += TIERS[b.tier].coins;
+      st.events.push({ type: 'melt', x: b.x, y: b.y, tier: b.tier });
+    }
+    st.bodies = st.bodies.filter(function (b) { return !removeIds[b.id]; });
+    st.coins += bonusCoins;
+    st.runCoins += bonusCoins;
+    st.dangerTimer = 0;
+    st.dangerLevel = 0;
+    st.gameOver = false;
+    return removeCount;
+  }
+
+  function applyMergeRewards(st, newTier, x, y, isSupernova) {
+    var d = upgradeStats(st);
+    st.combo = Math.min(20, st.combo + 1);
+    st.comboTimer = d.comboWindow;
+    st.mergesCount += 1;
+    st.totalMerges += 1;
+
+    var comboMult = 1 + (st.combo - 1) * (d.comboStepPct / 100);
+    var feverActive = st.feverTimer > 0;
+    var feverMult = feverActive ? d.feverMult : 1.0;
+    var totalMult = comboMult * feverMult * d.prestigeMult;
+
+    var baseDef = isSupernova ? { score: 25000, coins: 4200 } : TIERS[newTier];
+    var addScore = Math.round(baseDef.score * totalMult);
+    var addCoins = Math.max(1, Math.round(baseDef.coins * totalMult));
+
+    st.score += addScore;
+    if (st.score > st.bestScore) st.bestScore = st.score;
+    st.coins += addCoins;
+    st.runCoins += addCoins;
+
+    if (!feverActive) {
+      var charge = (10 + newTier * 4.5 + Math.min(10, st.combo * 2)) * d.feverChargeMult;
+      st.fever = Math.min(100, st.fever + charge);
+      if (st.fever >= 100) {
+        st.fever = 100;
+        st.feverTimer = d.feverDuration;
+        st.events.push({ type: 'feverStart', duration: d.feverDuration });
+      }
+    }
+
+    st.events.push({
+      type: isSupernova ? 'supernova' : 'merge',
+      tier: newTier,
+      x: x,
+      y: y,
+      score: addScore,
+      coins: addCoins,
+      combo: st.combo,
+      mult: totalMult
+    });
+  }
+
+  function pushShockwave(st, x, y, radius, force, ignoreId) {
+    for (var i = 0; i < st.bodies.length; i++) {
+      var b = st.bodies[i];
+      if (b.id === ignoreId || b.merging) continue;
+      var dx = b.x - x;
+      var dy = b.y - y;
+      var distSq = dx * dx + dy * dy;
+      if (distSq > 0.001 && distSq < radius * radius) {
+        var dist = Math.sqrt(distSq);
+        var falloff = 1 - dist / radius;
+        b.vx += (dx / dist) * force * falloff;
+        b.vy += ((dy / dist) * force - 85) * falloff;
+      }
+    }
+  }
+
+  function processMergePairs(st, pairs) {
+    if (pairs.length === 0) return;
+    var removed = {};
+    for (var p = 0; p < pairs.length; p++) {
+      var a = pairs[p][0];
+      var b = pairs[p][1];
+      if (removed[a.id] || removed[b.id]) continue;
+      removed[a.id] = true;
+      removed[b.id] = true;
+
+      var mx = (a.x + b.x) * 0.5;
+      var my = (a.y + b.y) * 0.5;
+
+      if (a.tier >= TIERS.length - 1) {
+        // Two Solar Cores fuse into a Supernova!
+        st.fever = 100;
+        st.feverTimer = Math.max(st.feverTimer, upgradeStats(st).feverDuration);
+        applyMergeRewards(st, TIERS.length - 1, mx, my, true);
+        pushShockwave(st, mx, my, 280, 480, -1);
+      } else {
+        var nextTier = a.tier + 1;
+        var def = TIERS[nextTier];
+        var nx = clamp(mx, def.r + 4, st.width - def.r - 4);
+        var ny = clamp(my, def.r + 4, st.height - def.r - 4);
+        var nb = {
+          id: st.nextBodyId++,
+          tier: nextTier,
+          x: nx,
+          y: ny,
+          vx: (a.vx + b.vx) * 0.35,
+          vy: Math.min(-75, (a.vy + b.vy) * 0.35 - 50),
+          r: def.r,
+          angle: (a.angle + b.angle) * 0.5,
+          angVel: (a.angVel + b.angVel) * 0.4,
+          age: 0.08,
+          spawnScale: 0.35,
+          flash: 1.0,
+          merging: false
+        };
+        st.bodies.push(nb);
+        st.maxTier = Math.max(st.maxTier, nextTier);
+        st.allTimeMaxTier = Math.max(st.allTimeMaxTier, nextTier);
+        applyMergeRewards(st, nextTier, nx, ny, false);
+        pushShockwave(st, nx, ny, def.r + 115, 210 + nextTier * 20, nb.id);
+      }
+    }
+
+    st.bodies = st.bodies.filter(function (b) { return !removed[b.id]; });
+  }
+
+  function triggerAutoConveyor(st, rng) {
+    if (st.bodies.length >= 44) return false;
+    var bestX = st.width * 0.5;
+    var bestScore = -1e9;
+    // Sample 7 candidate columns and pick the lowest pile so conveyor plays smartly
+    for (var s = 0; s < 7; s++) {
+      var cx = 42 + (s / 6) * (st.width - 84);
+      var minTop = st.height;
+      for (var i = 0; i < st.bodies.length; i++) {
+        var b = st.bodies[i];
+        if (Math.abs(b.x - cx) < b.r + 22) {
+          minTop = Math.min(minTop, b.y - b.r);
+        }
+      }
+      var jitter = ((rng ? rng() : Math.random()) - 0.5) * 18;
+      if (minTop + jitter > bestScore) {
+        bestScore = minTop + jitter;
+        bestX = cx;
+      }
+    }
+    var tier = pickDropTier(st, rng);
+    spawnIngot(st, tier, bestX, st.dropY + 2, 0, 60, true);
+    st.conveyorPulse = 1.0;
+    return true;
+  }
+
+  function triggerMergeDrone(st) {
+    var bestPair = null;
+    var bestScore = 1e9;
+    for (var i = 0; i < st.bodies.length; i++) {
+      var a = st.bodies[i];
+      if (a.merging || a.age < 0.35) continue;
+      for (var j = i + 1; j < st.bodies.length; j++) {
+        var b = st.bodies[j];
+        if (b.merging || b.age < 0.35 || a.tier !== b.tier) continue;
+        var dx = b.x - a.x;
+        var dy = b.y - a.y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        var gap = dist - (a.r + b.r);
+        if (gap < 110) {
+          var weight = gap - a.tier * 8;
+          if (weight < bestScore) {
+            bestScore = weight;
+            bestPair = [a, b];
+          }
+        }
+      }
+    }
+    if (!bestPair) return false;
+    var p0 = bestPair[0];
+    var p1 = bestPair[1];
+    p0.merging = true;
+    p1.merging = true;
+    if (st.drones.length > 0) {
+      var dr = st.drones[Math.floor(Math.random() * st.drones.length)];
+      dr.targetX = (p0.x + p1.x) * 0.5;
+      dr.targetY = Math.max(54, Math.min(p0.y, p1.y) - 45);
+      st.activeBeams.push({
+        x0: dr.x,
+        y0: dr.y,
+        x1: p0.x,
+        y1: p0.y,
+        x2: p1.x,
+        y2: p1.y,
+        life: 0.38
+      });
+    }
+    processMergePairs(st, [bestPair]);
+    return true;
+  }
+
+  function step(st, dt, rng) {
+    if (st.paused || st.gameOver) return;
+    var d = upgradeStats(st);
+
+    if (st.dropCooldown > 0) st.dropCooldown = Math.max(0, st.dropCooldown - dt);
+    if (st.conveyorPulse > 0) st.conveyorPulse = Math.max(0, st.conveyorPulse - dt * 2.4);
+
+    if (st.comboTimer > 0) {
+      st.comboTimer -= dt;
+      if (st.comboTimer <= 0) {
+        st.combo = 0;
+        st.comboTimer = 0;
+      }
+    }
+
+    if (st.feverTimer > 0) {
+      st.feverTimer = Math.max(0, st.feverTimer - dt);
+      st.fever = (st.feverTimer / d.feverDuration) * 100;
+      if (st.feverTimer <= 0) {
+        st.fever = 0;
+      }
+    }
+
+    // Update active laser beams
+    for (var bm = st.activeBeams.length - 1; bm >= 0; bm--) {
+      st.activeBeams[bm].life -= dt;
+      if (st.activeBeams[bm].life <= 0) st.activeBeams.splice(bm, 1);
+    }
+
+    // Update drone hovering
+    for (var drIdx = 0; drIdx < st.drones.length; drIdx++) {
+      var dr = st.drones[drIdx];
+      dr.phase += dt * 2.2;
+      var homeX = st.width * ((drIdx + 1) / (st.drones.length + 1)) + Math.sin(dr.phase * 0.7) * 44;
+      var homeY = 64 + Math.cos(dr.phase * 1.1) * 10;
+      dr.x += (homeX - dr.x) * Math.min(1, dt * 3.5);
+      dr.y += (homeY - dr.y) * Math.min(1, dt * 3.5);
+    }
+
+    // Automation timers
+    if (d.conveyorInterval > 0) {
+      st.conveyorTimer += dt;
+      if (st.conveyorTimer >= d.conveyorInterval) {
+        st.conveyorTimer -= d.conveyorInterval;
+        triggerAutoConveyor(st, rng);
+      }
+    }
+    if (d.droneInterval > 0) {
+      st.droneTimer += dt;
+      if (st.droneTimer >= d.droneInterval) {
+        if (triggerMergeDrone(st)) {
+          st.droneTimer = 0;
+        } else {
+          st.droneTimer = d.droneInterval * 0.75; // retry quickly when a pair forms
+        }
+      }
+    }
+
+    // Sub-stepped rigid-circle physics
+    var subDt = dt / SUBSTEPS;
+    var mergeQueue = [];
+    var clanked = false;
+
+    for (var s = 0; s < SUBSTEPS; s++) {
+      var bodies = st.bodies;
+      var len = bodies.length;
+      for (var i = 0; i < len; i++) {
+        var b = bodies[i];
+        if (s === 0) {
+          b.age += dt;
+          if (b.spawnScale < 1) b.spawnScale = Math.min(1, b.spawnScale + dt * 6.5);
+          if (b.flash > 0) b.flash = Math.max(0, b.flash - dt * 3.2);
+        }
+        b.vy += GRAVITY * subDt;
+        b.vx *= 0.999;
+        b.vy *= 0.999;
+        b.angVel *= 0.992;
+        b.x += b.vx * subDt;
+        b.y += b.vy * subDt;
+        b.angle += b.angVel * subDt;
+
+        // Walls & Floor
+        if (b.x - b.r < 0) {
+          b.x = b.r;
+          if (b.vx < 0) b.vx = -b.vx * 0.25;
+        } else if (b.x + b.r > st.width) {
+          b.x = st.width - b.r;
+          if (b.vx > 0) b.vx = -b.vx * 0.25;
+        }
+        if (b.y + b.r > st.height) {
+          if (b.vy > 110 && !clanked && s === 0) {
+            clanked = true;
+            st.events.push({ type: 'clank', tier: b.tier, intensity: Math.min(1, b.vy / 550), x: b.x, y: st.height });
+          }
+          b.y = st.height - b.r;
+          if (b.vy > 0) b.vy = -b.vy * 0.22;
+          b.vx *= 0.92;
+          b.angVel += (b.vx / Math.max(10, b.r)) * 0.08;
+        }
+      }
+
+      // Pairwise collision & merge detection
+      for (var i2 = 0; i2 < len; i2++) {
+        var a = bodies[i2];
+        if (a.merging) continue;
+        for (var j2 = i2 + 1; j2 < len; j2++) {
+          var c = bodies[j2];
+          if (c.merging) continue;
+          var dx = c.x - a.x;
+          var dy = c.y - a.y;
+          var minD = a.r + c.r;
+          var dSq = dx * dx + dy * dy;
+          if (dSq >= minD * minD) continue;
+
+          if (a.tier === c.tier) {
+            if (a.age > 0.025 && c.age > 0.025) {
+              a.merging = true;
+              c.merging = true;
+              mergeQueue.push([a, c]);
+            }
+            continue;
+          }
+
+          var dist = Math.sqrt(dSq);
+          var nx = dist > 0.0001 ? dx / dist : 0;
+          var ny = dist > 0.0001 ? dy / dist : -1;
+          var overlap = minD - dist;
+
+          var m1 = a.r * a.r;
+          var m2 = c.r * c.r;
+          var invM1 = 1 / m1;
+          var invM2 = 1 / m2;
+          var invSum = invM1 + invM2;
+
+          var corr = overlap * 0.85 / invSum;
+          a.x -= nx * corr * invM1;
+          a.y -= ny * corr * invM1;
+          c.x += nx * corr * invM2;
+          c.y += ny * corr * invM2;
+
+          var rvx = c.vx - a.vx;
+          var rvy = c.vy - a.vy;
+          var velAlongNormal = rvx * nx + rvy * ny;
+          if (velAlongNormal < 0) {
+            var restitution = 0.22;
+            var jImp = -(1 + restitution) * velAlongNormal / invSum;
+            a.vx -= jImp * nx * invM1;
+            a.vy -= jImp * ny * invM1;
+            c.vx += jImp * nx * invM2;
+            c.vy += jImp * ny * invM2;
+
+            // Tangential spin
+            var tx = -ny;
+            var ty = nx;
+            var vt = rvx * tx + rvy * ty;
+            var jt = -vt * 0.14 / invSum;
+            a.vx -= jt * tx * invM1;
+            a.vy -= jt * ty * invM1;
+            c.vx += jt * tx * invM2;
+            c.vy += jt * ty * invM2;
+            a.angVel -= vt * 0.006;
+            c.angVel += vt * 0.006;
+
+            if (-velAlongNormal > 130 && !clanked) {
+              clanked = true;
+              st.events.push({
+                type: 'clank',
+                tier: Math.max(a.tier, c.tier),
+                intensity: Math.min(1, -velAlongNormal / 520),
+                x: (a.x + c.x) * 0.5,
+                y: (a.y + c.y) * 0.5
+              });
+            }
+          }
+        }
+      }
+    }
+
+    if (mergeQueue.length > 0) {
+      processMergePairs(st, mergeQueue);
+    }
+
+    // Overflow danger check (fair: ignore freshly dropped ingots still falling)
+    var breaching = false;
+    for (var k = 0; k < st.bodies.length; k++) {
+      var bk = st.bodies[k];
+      if (bk.age > 0.95 && bk.y - bk.r < st.dangerY) {
+        var speedSq = bk.vx * bk.vx + bk.vy * bk.vy;
+        if (speedSq < 180 * 180 || bk.age > 1.8) {
+          breaching = true;
+          break;
+        }
+      }
+    }
+
+    if (breaching) {
+      st.dangerTimer += dt;
+      st.dangerLevel = clamp(st.dangerTimer / d.dangerGrace, 0, 1);
+      if (st.dangerTimer >= d.dangerGrace) {
+        st.gameOver = true;
+        st.events.push({ type: 'gameOver', score: st.score });
+      }
+    } else {
+      st.dangerTimer = Math.max(0, st.dangerTimer - dt * 2.2);
+      st.dangerLevel = clamp(st.dangerTimer / d.dangerGrace, 0, 1);
+    }
+  }
+
+  var api = {
+    BASE_W: BASE_W,
+    BASE_H: BASE_H,
+    DANGER_Y: DANGER_Y,
+    DROP_Y: DROP_Y,
+    TIERS: TIERS,
+    UPGRADE_DEFS: UPGRADE_DEFS,
+    upgradeCost: upgradeCost,
+    upgradeStats: upgradeStats,
+    upgradeDisplayVars: upgradeDisplayVars,
+    createState: createState,
+    exportPersistence: exportPersistence,
+    potentialEmbers: potentialEmbers,
+    canReforge: canReforge,
+    performReforge: performReforge,
+    startNewRun: startNewRun,
+    setAim: setAim,
+    spawnIngot: spawnIngot,
+    dropCurrent: dropCurrent,
+    buyUpgrade: buyUpgrade,
+    meltTopLayer: meltTopLayer,
+    step: step
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.AlloyCore = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/* WebAudio metallic resonance synthesizer & adaptive forge groove (zero external audio files). */
+(function () {
+  'use strict';
+
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = null;
+  var master = null;
+  var sfxBus = null;
+  var musicBus = null;
+  var delay = null;
+  var analyser = null;
+  var noiseBuf = null;
+
+  var params = new URLSearchParams(window.location.search);
+  var host = window.location.hostname;
+  var SILENT = (host === 'localhost' || host === '127.0.0.1' || host === '' || window.location.protocol === 'file:') && !params.has('sound');
+
+  var userMuted = false;
+  var platformDucked = false;
+  var feverActive = false;
+  var musicTimer = null;
+  var nextBeat = 0;
+  var beatIdx = 0;
+  var lastClankAt = 0;
+
+  var SCALE = [130.81, 146.83, 164.81, 196.0, 220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+  function effectiveGain() {
+    return (userMuted || platformDucked) ? 0 : 0.85;
+  }
+
+  function applyMasterState() {
+    if (!ctx || !master) return;
+    var g = effectiveGain();
+    try {
+      master.gain.setTargetAtTime(g, ctx.currentTime, 0.015);
+      if (g === 0 && ctx.state === 'running') {
+        ctx.suspend();
+      } else if (g > 0 && ctx.state === 'suspended') {
+        ctx.resume();
+      }
+    } catch (e) {}
+  }
+
+  function init() {
+    if (ctx || !AC) return;
+    try {
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = effectiveGain();
+
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+
+      var comp = ctx.createDynamicsCompressor();
+      var out = ctx.createGain();
+      out.gain.value = SILENT ? 0 : 1;
+
+      master.connect(comp);
+      comp.connect(analyser);
+      analyser.connect(out);
+      out.connect(ctx.destination);
+
+      sfxBus = ctx.createGain();
+      sfxBus.gain.value = 0.62;
+      sfxBus.connect(master);
+
+      musicBus = ctx.createGain();
+      musicBus.gain.value = 0.19;
+      musicBus.connect(master);
+
+      delay = ctx.createDelay(1.0);
+      delay.delayTime.value = 0.34;
+      var fb = ctx.createGain();
+      fb.gain.value = 0.32;
+      var lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      var wet = ctx.createGain();
+      wet.gain.value = 0.32;
+      delay.connect(lp);
+      lp.connect(fb);
+      fb.connect(delay);
+      lp.connect(wet);
+      wet.connect(master);
+
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      var nd = noiseBuf.getChannelData(0);
+      for (var i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+      startMusic();
+      applyMasterState();
+    } catch (e) {
+      ctx = null;
+    }
+  }
+
+  function unlock() {
+    init();
+    applyMasterState();
+  }
+
+  function env(g, t, a, d, peak) {
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  }
+
+  function tone(bus, type, freq, t, a, d, peak, slideTo) {
+    var o = ctx.createOscillator();
+    var g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + a + d);
+    env(g, t, a, d, peak);
+    o.connect(g);
+    g.connect(bus);
+    o.start(t);
+    o.stop(t + a + d + 0.04);
+    return g;
+  }
+
+  function noiseBurst(bus, t, d, peak, ftype, freq, q, echo) {
+    if (!noiseBuf) return;
+    var src = ctx.createBufferSource();
+    var f = ctx.createBiquadFilter();
+    var g = ctx.createGain();
+    src.buffer = noiseBuf;
+    src.playbackRate.value = 0.85 + Math.random() * 0.3;
+    f.type = ftype;
+    f.frequency.value = freq;
+    f.Q.value = q || 1;
+    env(g, t, 0.003, d, peak);
+    src.connect(f);
+    f.connect(g);
+    g.connect(bus);
+    if (echo && delay) g.connect(delay);
+    src.start(t, Math.random() * 1.2);
+    src.stop(t + d + 0.04);
+  }
+
+  function metalResonance(freq, t, dur, peak, bright, echo) {
+    var g1 = tone(sfxBus, 'triangle', freq, t, 0.002, dur, peak);
+    var g2 = tone(sfxBus, 'sine', freq * 2.756, t, 0.002, dur * 0.56, peak * (bright ? 0.5 : 0.32));
+    tone(sfxBus, 'sine', freq * 5.404, t, 0.002, dur * 0.28, peak * (bright ? 0.24 : 0.12));
+    if (bright) {
+      tone(sfxBus, 'sine', freq * 4.18, t + 0.003, 0.002, dur * 0.38, peak * 0.2);
+    }
+    if (echo && delay) {
+      g1.connect(delay);
+      g2.connect(delay);
+    }
+  }
+
+  function canPlay() {
+    return !!(ctx && ctx.state === 'running' && !userMuted && !platformDucked);
+  }
+
+  var sfx = {
+    drop: function (tier) {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      var base = 260 + tier * 24;
+      tone(sfxBus, 'triangle', base, t, 0.002, 0.08, 0.18, base * 0.65);
+      noiseBurst(sfxBus, t, 0.045, 0.12, 'bandpass', 1800 + tier * 150, 2.2, false);
+    },
+
+    clank: function (tier, intensity) {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      if (t - lastClankAt < 0.045) return;
+      lastClankAt = t;
+      var p = Math.max(0.05, Math.min(0.28, 0.07 + intensity * 0.2));
+      var freq = 480 - tier * 26 + (Math.random() - 0.5) * 40;
+      metalResonance(Math.max(150, freq), t, 0.12 + intensity * 0.08, p, tier >= 3, false);
+    },
+
+    merge: function (tier, combo) {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      var idx = Math.min(SCALE.length - 4, 2 + tier + Math.min(5, Math.max(0, combo - 1)));
+      var freq = SCALE[idx];
+      // Anvil strike + harmonic chime
+      tone(sfxBus, 'sine', 120 + tier * 8, t, 0.003, 0.16, 0.38, 48);
+      noiseBurst(sfxBus, t, 0.06, 0.18, 'bandpass', 2400, 2.4, false);
+      metalResonance(freq, t, 0.36 + tier * 0.04, 0.30, tier >= 2, tier >= 2);
+      if (combo >= 2 || tier >= 4) {
+        metalResonance(freq * 1.498, t + 0.045, 0.42, 0.24, true, true);
+      }
+      if (tier >= 6 || combo >= 4) {
+        metalResonance(freq * 2.0, t + 0.095, 0.52, 0.20, true, true);
+      }
+    },
+
+    supernova: function () {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      tone(sfxBus, 'sine', 85, t, 0.005, 1.1, 0.72, 28);
+      noiseBurst(sfxBus, t, 0.85, 0.55, 'lowpass', 1200, 0.8, true);
+      [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+        metalResonance(f, t + i * 0.065, 0.95, 0.26, true, true);
+      });
+    },
+
+    fever: function () {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      noiseBurst(sfxBus, t, 0.45, 0.36, 'bandpass', 950, 1.2, true);
+      [196.0, 293.66, 392.0, 587.33].forEach(function (f, i) {
+        metalResonance(f, t + i * 0.055, 0.6, 0.24, true, true);
+      });
+    },
+
+    buy: function () {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      tone(sfxBus, 'sine', 160, t, 0.002, 0.1, 0.28, 82);
+      metalResonance(523.25, t + 0.02, 0.24, 0.22, true, false);
+      metalResonance(783.99, t + 0.075, 0.32, 0.22, true, true);
+    },
+
+    reforge: function () {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      tone(sfxBus, 'sine', 110, t, 0.004, 0.8, 0.5, 42);
+      [261.63, 329.63, 392.0, 523.25, 783.99].forEach(function (f, i) {
+        metalResonance(f, t + i * 0.08, 0.85, 0.24, true, true);
+      });
+    },
+
+    danger: function () {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      tone(sfxBus, 'triangle', 190, t, 0.004, 0.12, 0.14, 150);
+    },
+
+    click: function () {
+      if (!canPlay()) return;
+      var t = ctx.currentTime;
+      tone(sfxBus, 'triangle', 680, t, 0.002, 0.045, 0.12);
+    }
+  };
+
+  /* Ambient Forge Groove */
+  var CHORDS = [
+    [65.41, 130.81, 196.0, 293.66],
+    [58.27, 116.54, 174.61, 261.63],
+    [73.42, 146.83, 220.0, 329.63],
+    [55.0,  110.0,  164.81, 246.94]
+  ];
+
+  function scheduleMusic() {
+    if (!ctx || ctx.state !== 'running' || userMuted || platformDucked) return;
+    var stepDur = feverActive ? 0.24 : 0.34;
+    if (nextBeat < ctx.currentTime) nextBeat = ctx.currentTime + 0.04;
+
+    while (nextBeat < ctx.currentTime + 0.5) {
+      var bar = Math.floor(beatIdx / 16) % CHORDS.length;
+      var b = beatIdx % 16;
+      var ch = CHORDS[bar];
+
+      if (b === 0) {
+        // Warm forge drone pad
+        for (var i = 0; i < ch.length; i++) {
+          var o = ctx.createOscillator();
+          var g = ctx.createGain();
+          var lp = ctx.createBiquadFilter();
+          o.type = i === 0 ? 'sine' : 'triangle';
+          o.frequency.value = ch[i];
+          lp.type = 'lowpass';
+          lp.frequency.value = feverActive ? 1400 : 850;
+          var len = stepDur * 15;
+          g.gain.setValueAtTime(0.0001, nextBeat);
+          g.gain.linearRampToValueAtTime(i === 0 ? 0.14 : 0.055, nextBeat + len * 0.3);
+          g.gain.linearRampToValueAtTime(0.0001, nextBeat + len);
+          o.connect(lp);
+          lp.connect(g);
+          g.connect(musicBus);
+          o.start(nextBeat);
+          o.stop(nextBeat + len + 0.05);
+        }
+      }
+      if (b % 4 === 0) {
+        tone(musicBus, 'sine', ch[0], nextBeat, 0.004, 0.22, feverActive ? 0.36 : 0.24, ch[0] * 0.72);
+      }
+      if (b % 4 === 2) {
+        noiseBurst(musicBus, nextBeat, 0.03, feverActive ? 0.06 : 0.035, 'highpass', 5800, 0.8, false);
+      }
+      if ((b % 4 === 1 || b % 4 === 3) && Math.random() < (feverActive ? 0.45 : 0.22)) {
+        var note = SCALE[5 + Math.floor(Math.random() * 7)];
+        var mg = tone(musicBus, 'triangle', note, nextBeat, 0.002, 0.42, feverActive ? 0.09 : 0.055);
+        if (delay) mg.connect(delay);
+      }
+
+      beatIdx++;
+      nextBeat += stepDur;
+    }
+  }
+
+  function startMusic() {
+    if (!musicTimer) {
+      musicTimer = setInterval(scheduleMusic, 140);
+    }
+  }
+
+  window.AlloyAudio = {
+    unlock: unlock,
+    sfx: sfx,
+    setFever: function (on) {
+      feverActive = !!on;
+    },
+    setUserMuted: function (m) {
+      userMuted = !!m;
+      applyMasterState();
+    },
+    isUserMuted: function () {
+      return userMuted;
+    },
+    setPlatformDucked: function (d) {
+      platformDucked = !!d;
+      applyMasterState();
+    },
+    isEffectivelyMuted: function () {
+      return userMuted || platformDucked;
+    },
+    analyserLevel: function () {
+      if (!analyser) return 0;
+      var buf = new Uint8Array(analyser.fftSize);
+      analyser.getByteTimeDomainData(buf);
+      var peak = 0;
+      for (var i = 0; i < buf.length; i++) {
+        var d = Math.abs(buf[i] - 128);
+        if (d > peak) peak = d;
+      }
+      return peak / 128;
+    },
+    state: function () {
+      return ctx ? ctx.state : 'uninitialized';
+    },
+    silent: SILENT
+  };
+})();
+
+</script>
+  <script>
+/* High-craft Canvas2D renderer for Alloy Merge (fast, no external images, DPR-aware). */
+(function () {
+  'use strict';
+
+  var Core = window.AlloyCore;
+  var TIERS = Core.TIERS;
+
+  var sparks = [];
+  var rings = [];
+  var floaters = [];
+  var ambientEmbers = [];
+  var shakeMag = 0;
+  var timeAcc = 0;
+
+  for (var e = 0; e < 26; e++) {
+    ambientEmbers.push({
+      x: Math.random() * 460,
+      y: Math.random() * 680,
+      vy: 18 + Math.random() * 34,
+      vx: (Math.random() - 0.5) * 16,
+      r: 1.2 + Math.random() * 2.2,
+      alpha: 0.25 + Math.random() * 0.55
+    });
+  }
+
+  function addShake(amount) {
+    shakeMag = Math.min(14, Math.max(shakeMag, amount));
+  }
+
+  function emitSparks(x, y, color, count, speedScale) {
+    for (var i = 0; i < count; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var spd = (60 + Math.random() * 240) * (speedScale || 1);
+      sparks.push({
+        x: x,
+        y: y,
+        px: x,
+        py: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 40,
+        life: 0.28 + Math.random() * 0.35,
+        maxLife: 0.63,
+        color: color,
+        size: 1.4 + Math.random() * 2.2
+      });
+    }
+    if (sparks.length > 260) {
+      sparks.splice(0, sparks.length - 260);
+    }
+  }
+
+  function emitRing(x, y, maxR, color, lineWidth) {
+    rings.push({
+      x: x,
+      y: y,
+      r: 8,
+      maxR: maxR,
+      life: 0.42,
+      maxLife: 0.42,
+      color: color,
+      lw: lineWidth || 4
+    });
+  }
+
+  function emitText(x, y, text, color, size) {
+    floaters.push({
+      x: x,
+      y: y,
+      vy: -54,
+      text: text,
+      color: color || '#ffe29a',
+      size: size || 16,
+      life: 0.95,
+      maxLife: 0.95
+    });
+    if (floaters.length > 32) floaters.shift();
+  }
+
+  function handleEvents(events) {
+    if (!events || events.length === 0) return;
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (ev.type === 'clank') {
+        emitSparks(ev.x, ev.y, TIERS[ev.tier].rim, 3 + Math.round(ev.intensity * 4), 0.45);
+      } else if (ev.type === 'merge') {
+        var def = TIERS[ev.tier];
+        emitSparks(ev.x, ev.y, def.rim, 14 + ev.tier * 3, 0.95 + ev.tier * 0.08);
+        emitRing(ev.x, ev.y, def.r * 2.4, def.rim, 4.5);
+        addShake(2.5 + ev.tier * 0.7);
+        var label = '+' + ev.coins + (ev.combo >= 2 ? '  x' + ev.combo : '');
+        emitText(ev.x, ev.y - def.r * 0.5, label, ev.combo >= 3 ? '#fff394' : '#ffd57e', ev.combo >= 3 ? 20 : 16);
+      } else if (ev.type === 'supernova') {
+        emitSparks(ev.x, ev.y, '#fff5a6', 54, 1.8);
+        emitRing(ev.x, ev.y, 290, '#ffae33', 9);
+        emitRing(ev.x, ev.y, 190, '#ffffff', 6);
+        addShake(13);
+        emitText(ev.x, ev.y - 20, window.I18n ? window.I18n.t('supernova') : 'SUPERNOVA!', '#fff7b2', 24);
+      } else if (ev.type === 'feverStart') {
+        addShake(6);
+        emitRing(230, 300, 310, '#ff7722', 8);
+      } else if (ev.type === 'melt') {
+        emitSparks(ev.x, ev.y, '#ffb86b', 10, 0.8);
+        emitRing(ev.x, ev.y, 44, '#ff7a33', 3);
+      }
+    }
+  }
+
+  function updateEffects(dt, st) {
+    timeAcc += dt;
+    if (shakeMag > 0) shakeMag = Math.max(0, shakeMag - dt * 28);
+
+    var feverBoost = st && st.feverTimer > 0 ? 2.4 : 1.0;
+    for (var i = 0; i < ambientEmbers.length; i++) {
+      var a = ambientEmbers[i];
+      a.y -= a.vy * feverBoost * dt;
+      a.x += (a.vx + Math.sin(timeAcc * 2 + i) * 10) * dt;
+      if (a.y < -10) {
+        a.y = (st ? st.height : 600) + 10;
+        a.x = Math.random() * (st ? st.width : 460);
+      }
+      if (a.x < 0) a.x += (st ? st.width : 460);
+      if (a.x > (st ? st.width : 460)) a.x -= (st ? st.width : 460);
+    }
+
+    for (var s = sparks.length - 1; s >= 0; s--) {
+      var p = sparks[s];
+      p.px = p.x;
+      p.py = p.y;
+      p.vy += 420 * dt;
+      p.vx *= 0.96;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) sparks.splice(s, 1);
+    }
+
+    for (var r = rings.length - 1; r >= 0; r--) {
+      var rg = rings[r];
+      rg.life -= dt;
+      var t = 1 - rg.life / rg.maxLife;
+      rg.r = 8 + (rg.maxR - 8) * (1 - Math.pow(1 - t, 3));
+      if (rg.life <= 0) rings.splice(r, 1);
+    }
+
+    for (var f = floaters.length - 1; f >= 0; f--) {
+      var fl = floaters[f];
+      fl.y += fl.vy * dt;
+      fl.vy *= 0.95;
+      fl.life -= dt;
+      if (fl.life <= 0) floaters.splice(f, 1);
+    }
+  }
+
+  function polyPath(ctx, cx, cy, radius, sides, rot) {
+    ctx.beginPath();
+    for (var i = 0; i < sides; i++) {
+      var a = rot + (i * Math.PI * 2) / sides;
+      var px = cx + Math.cos(a) * radius;
+      var py = cy + Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function drawIngotShape(ctx, tier, x, y, r, angle, scale, flash, isGhost) {
+    var def = TIERS[tier] || TIERS[0];
+    ctx.save();
+    ctx.translate(x, y);
+    if (scale && scale !== 1) ctx.scale(scale, scale);
+
+    if (isGhost) {
+      ctx.globalAlpha = 0.32;
+      ctx.strokeStyle = def.rim;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = def.glow;
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // Soft outer glow for high tiers
+    if (tier >= 3) {
+      var gl = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 1.38);
+      gl.addColorStop(0, def.glow);
+      gl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gl;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Solar Core rotating corona rays
+    if (tier === 9) {
+      ctx.save();
+      ctx.rotate(timeAcc * 1.4);
+      ctx.fillStyle = 'rgba(255, 190, 60, 0.36)';
+      for (var ray = 0; ray < 10; ray++) {
+        ctx.rotate((Math.PI * 2) / 10);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.16, r * 0.85);
+        ctx.lineTo(0, r * 1.24);
+        ctx.lineTo(r * 0.16, r * 0.85);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    ctx.rotate(angle || 0);
+
+    // Outer metallic sphere/bezel base (matches physical collision boundary cleanly)
+    var grad = ctx.createLinearGradient(-r * 0.7, -r * 0.9, r * 0.7, r * 0.95);
+    grad.addColorStop(0, def.cTop);
+    grad.addColorStop(0.52, def.cMid);
+    grad.addColorStop(1, def.cBot);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.lineWidth = Math.max(1.5, r * 0.075);
+    ctx.strokeStyle = def.rim;
+    ctx.stroke();
+
+    // Inner stamped polygon bevel (forged ingot plate)
+    var innerR = r * 0.74;
+    polyPath(ctx, 0, 0, innerR, def.sides, Math.PI / def.sides);
+    var inGrad = ctx.createLinearGradient(0, -innerR, 0, innerR);
+    inGrad.addColorStop(0, def.cBot);
+    inGrad.addColorStop(0.48, def.cMid);
+    inGrad.addColorStop(1, def.cTop);
+    ctx.fillStyle = inGrad;
+    ctx.globalAlpha = 0.72;
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = Math.max(1, r * 0.045);
+    ctx.strokeStyle = def.rim;
+    ctx.stroke();
+
+    // Crisp specular highlight arc on upper-left
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.5, r * 0.09);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.76, -Math.PI * 0.82, -Math.PI * 0.35);
+    ctx.stroke();
+
+    // Center forged rune / tier emblem
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = tier >= 5 ? '#ffffff' : '#fff5db';
+    ctx.strokeStyle = 'rgba(20, 10, 5, 0.75)';
+    ctx.lineWidth = Math.max(2, r * 0.09);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var glyphs = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', '☀'];
+    var fs = Math.max(10, Math.round(r * 0.52));
+    ctx.font = '800 ' + fs + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.strokeText(glyphs[tier], 0, 1);
+    ctx.fillText(glyphs[tier], 0, 1);
+
+    // Merge flash overlay
+    if (flash && flash > 0) {
+      ctx.globalAlpha = Math.min(0.9, flash);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function computeLandingY(st, x, r) {
+    var floorY = st.height - r;
+    for (var i = 0; i < st.bodies.length; i++) {
+      var b = st.bodies[i];
+      var dx = x - b.x;
+      var sumR = r + b.r;
+      if (Math.abs(dx) < sumR) {
+        var dy = Math.sqrt(sumR * sumR - dx * dx);
+        var hitY = b.y - dy;
+        if (hitY < floorY && hitY > st.dropY) {
+          floorY = hitY;
+        }
+      }
+    }
+    return floorY;
+  }
+
+  function drawConveyor(ctx, st) {
+    var d = Core.upgradeStats(st);
+    if (d.conveyorInterval <= 0) return;
+    var pct = Math.min(1, st.conveyorTimer / d.conveyorInterval);
+
+    ctx.save();
+    // Overhead rail housing on top-left
+    ctx.fillStyle = '#252932';
+    ctx.strokeStyle = '#6c778a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(10, 6, 118, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated belt chevrons
+    var offset = (timeAcc * 45) % 16;
+    ctx.strokeStyle = '#ff9d3b';
+    ctx.lineWidth = 2;
+    for (var rx = 18 + offset; rx < 118; rx += 16) {
+      ctx.beginPath();
+      ctx.moveTo(rx - 4, 12);
+      ctx.lineTo(rx + 2, 17);
+      ctx.lineTo(rx - 4, 22);
+      ctx.stroke();
+    }
+
+    // Charge bar along bottom of conveyor
+    ctx.fillStyle = st.conveyorPulse > 0.1 ? '#fff1a8' : '#ff8c2e';
+    ctx.fillRect(14, 24, 110 * pct, 3);
+    ctx.restore();
+  }
+
+  function drawDrones(ctx, st) {
+    for (var i = 0; i < st.drones.length; i++) {
+      var dr = st.drones[i];
+      ctx.save();
+      ctx.translate(dr.x, dr.y);
+
+      // Thruster glow
+      var th = ctx.createRadialGradient(0, 10, 1, 0, 10, 14);
+      th.addColorStop(0, 'rgba(95, 225, 255, 0.85)');
+      th.addColorStop(1, 'rgba(95, 225, 255, 0)');
+      ctx.fillStyle = th;
+      ctx.beginPath();
+      ctx.arc(0, 10, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Drone chassis
+      ctx.fillStyle = '#3c4959';
+      ctx.strokeStyle = '#9be8ff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(-7, -8);
+      ctx.lineTo(7, -8);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(8, 7);
+      ctx.lineTo(-8, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Optical eye
+      ctx.fillStyle = '#6cf2ff';
+      ctx.beginPath();
+      ctx.arc(0, -1, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Arc welding laser beams
+    if (st.activeBeams.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var b = 0; b < st.activeBeams.length; b++) {
+        var bm = st.activeBeams[b];
+        var a = Math.min(1, bm.life / 0.38);
+        ctx.strokeStyle = 'rgba(110, 240, 255, ' + a + ')';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(bm.x0, bm.y0);
+        ctx.lineTo(bm.x1, bm.y1);
+        ctx.moveTo(bm.x0, bm.y0);
+        ctx.lineTo(bm.x2, bm.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, ' + a + ')';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function renderWorld(canvas, st) {
+    if (!canvas || !st) return;
+    var ctx = canvas.getContext('2d');
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+
+    var targetW = Math.round(rect.width * dpr);
+    var targetH = Math.round(rect.height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Fit logical crucible (st.width x st.height) cleanly inside canvas
+    var padX = 12 * dpr;
+    var padY = 10 * dpr;
+    var scale = Math.min((canvas.width - padX * 2) / st.width, (canvas.height - padY * 2) / st.height);
+    var ox = (canvas.width - st.width * scale) * 0.5;
+    var oy = (canvas.height - st.height * scale) * 0.5;
+
+    if (shakeMag > 0.1) {
+      ox += (Math.random() - 0.5) * shakeMag * dpr;
+      oy += (Math.random() - 0.5) * shakeMag * dpr;
+    }
+
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+
+    // 1. Crucible Chamber Background
+    var feverOn = st.feverTimer > 0;
+    var bg = ctx.createLinearGradient(0, 0, 0, st.height);
+    if (feverOn) {
+      bg.addColorStop(0, '#2a120a');
+      bg.addColorStop(0.65, '#3b1508');
+      bg.addColorStop(1, '#5e1d08');
+    } else {
+      bg.addColorStop(0, '#14171f');
+      bg.addColorStop(0.7, '#1b1d26');
+      bg.addColorStop(1, '#2b1912');
+    }
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, st.width, st.height, 14);
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(0, 0, st.width, st.height, 14);
+    ctx.clip();
+
+    // Subtle forge brick masonry pattern
+    ctx.strokeStyle = feverOn ? 'rgba(255, 130, 50, 0.08)' : 'rgba(255, 255, 255, 0.035)';
+    ctx.lineWidth = 1;
+    var rowH = 38;
+    for (var y = 0; y < st.height; y += rowH) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(st.width, y);
+      ctx.stroke();
+      var shift = (Math.floor(y / rowH) % 2) * 32;
+      for (var x = shift; x < st.width; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + rowH);
+        ctx.stroke();
+      }
+    }
+
+    // Bottom molten glow reflection
+    var lavaGlow = ctx.createLinearGradient(0, st.height - 95, 0, st.height);
+    lavaGlow.addColorStop(0, 'rgba(255, 90, 20, 0)');
+    lavaGlow.addColorStop(1, feverOn ? 'rgba(255, 120, 30, 0.42)' : 'rgba(255, 85, 25, 0.2)');
+    ctx.fillStyle = lavaGlow;
+    ctx.fillRect(0, st.height - 95, st.width, 95);
+
+    // Rising ambient forge sparks
+    for (var ae = 0; ae < ambientEmbers.length; ae++) {
+      var em = ambientEmbers[ae];
+      ctx.fillStyle = feverOn ? 'rgba(255, 210, 90, ' + em.alpha + ')' : 'rgba(255, 125, 45, ' + (em.alpha * 0.65) + ')';
+      ctx.beginPath();
+      ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Overflow Danger Line
+    var dangerPulse = st.dangerLevel > 0 ? (0.55 + 0.45 * Math.sin(timeAcc * 14)) : 0.42;
+    ctx.save();
+    ctx.strokeStyle = st.dangerLevel > 0
+      ? 'rgba(255, 58, 58, ' + dangerPulse + ')'
+      : 'rgba(255, 142, 62, 0.38)';
+    ctx.lineWidth = st.dangerLevel > 0 ? 2.5 : 1.5;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(8, st.dangerY);
+    ctx.lineTo(st.width - 8, st.dangerY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (st.dangerLevel > 0) {
+      // Warning fill zone above line
+      ctx.fillStyle = 'rgba(255, 40, 40, ' + (0.12 * dangerPulse) + ')';
+      ctx.fillRect(0, 0, st.width, st.dangerY);
+
+      // Circular countdown ring at center of danger line
+      var cxWarn = st.width * 0.5;
+      var cyWarn = st.dangerY;
+      ctx.fillStyle = 'rgba(30, 8, 8, 0.85)';
+      ctx.beginPath();
+      ctx.arc(cxWarn, cyWarn, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ff4444';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cxWarn, cyWarn, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * st.dangerLevel);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', cxWarn, cyWarn + 0.5);
+    }
+    ctx.restore();
+
+    // 3. Aim Guide + Landing Preview + Dropper Tongs
+    if (!st.gameOver) {
+      var curDef = TIERS[st.currentTier] || TIERS[0];
+      var landY = computeLandingY(st, st.aimX, curDef.r);
+
+      // Vertical laser guide
+      ctx.save();
+      var gLine = ctx.createLinearGradient(0, st.dropY, 0, landY);
+      gLine.addColorStop(0, 'rgba(255, 200, 110, 0.55)');
+      gLine.addColorStop(1, 'rgba(255, 200, 110, 0.08)');
+      ctx.strokeStyle = gLine;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(st.aimX, st.dropY + curDef.r);
+      ctx.lineTo(st.aimX, landY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Ghost preview at landing spot
+      drawIngotShape(ctx, st.currentTier, st.aimX, landY, curDef.r, 0, 1, 0, true);
+
+      // Magnetic dropper tongs + large visibility reticle
+      ctx.strokeStyle = '#ffd27d';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(st.aimX, st.dropY, curDef.r + 7, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#535e70';
+      ctx.fillRect(st.aimX - 18, 4, 36, 12);
+      ctx.strokeStyle = '#9aa8bd';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(st.aimX - 18, 4, 36, 12);
+
+      // Ready ingot held in tongs
+      if (st.dropCooldown <= 0.08) {
+        drawIngotShape(ctx, st.currentTier, st.aimX, st.dropY, curDef.r, 0, 1, 0, false);
+      }
+      ctx.restore();
+    }
+
+    // 4. Conveyor & Drones
+    drawConveyor(ctx, st);
+    drawDrones(ctx, st);
+
+    // 5. Active Ingots
+    for (var i = 0; i < st.bodies.length; i++) {
+      var b = st.bodies[i];
+      drawIngotShape(ctx, b.tier, b.x, b.y, b.r, b.angle, b.spawnScale, b.flash, false);
+    }
+
+    // 6. Shockwave Rings & Sparks (additive glow)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var rgIdx = 0; rgIdx < rings.length; rgIdx++) {
+      var rg = rings[rgIdx];
+      var ra = Math.max(0, rg.life / rg.maxLife);
+      ctx.strokeStyle = rg.color;
+      ctx.globalAlpha = ra * 0.85;
+      ctx.lineWidth = rg.lw * ra;
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (var spIdx = 0; spIdx < sparks.length; spIdx++) {
+      var sp = sparks[spIdx];
+      ctx.strokeStyle = sp.color;
+      ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+      ctx.lineWidth = sp.size;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sp.px, sp.py);
+      ctx.lineTo(sp.x, sp.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 7. Floating Score / Coin / Combo Popups
+    for (var flIdx = 0; flIdx < floaters.length; flIdx++) {
+      var fl = floaters[flIdx];
+      var fa = Math.min(1, fl.life / 0.35);
+      ctx.save();
+      ctx.globalAlpha = fa;
+      ctx.font = '800 ' + fl.size + 'px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(15, 10, 8, 0.88)';
+      ctx.strokeText(fl.text, fl.x, fl.y);
+      ctx.fillStyle = fl.color;
+      ctx.fillText(fl.text, fl.x, fl.y);
+      ctx.restore();
+    }
+
+    // Bottom Anvil Sill
+    var sill = ctx.createLinearGradient(0, st.height - 8, 0, st.height);
+    sill.addColorStop(0, '#4f5866');
+    sill.addColorStop(1, '#262b33');
+    ctx.fillStyle = sill;
+    ctx.fillRect(0, st.height - 6, st.width, 6);
+
+    ctx.restore(); // end clip
+
+    // Outer Steel Crucible Frame
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = feverOn ? '#ff9436' : (st.dangerLevel > 0 ? '#ff4d4d' : '#6b5340');
+    ctx.beginPath();
+    ctx.roundRect(0, 0, st.width, st.height, 14);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawNextIcon(canvas, tier) {
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawIngotShape(ctx, tier, canvas.width * 0.5, canvas.height * 0.5, 18, 0, 1, 0, false);
+  }
+
+  function drawTierIcon(canvas, tier) {
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawIngotShape(ctx, tier, canvas.width * 0.5, canvas.height * 0.5, Math.min(canvas.width, canvas.height) * 0.4, 0, 1, 0, false);
+  }
+
+  function drawTitleArt(canvas) {
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width;
+    var h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Mini showcase of evolving alloys leading into Solar Core
+    var showcase = [
+      { tier: 1, x: w * 0.16, y: h * 0.62, r: 17 },
+      { tier: 3, x: w * 0.30, y: h * 0.56, r: 22 },
+      { tier: 4, x: w * 0.46, y: h * 0.50, r: 27 },
+      { tier: 7, x: w * 0.66, y: h * 0.48, r: 31 },
+      { tier: 9, x: w * 0.84, y: h * 0.48, r: 34 }
+    ];
+    ctx.strokeStyle = 'rgba(255, 185, 85, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (var i = 0; i < showcase.length; i++) {
+      var s = showcase[i];
+      if (i === 0) ctx.moveTo(s.x, s.y);
+      else ctx.lineTo(s.x, s.y);
+    }
+    ctx.stroke();
+
+    for (var j = 0; j < showcase.length; j++) {
+      var it = showcase[j];
+      drawIngotShape(ctx, it.tier, it.x, it.y, it.r, (j - 2) * 0.12, 1, 0, false);
+    }
+  }
+
+  function screenToWorldX(canvas, st, clientX) {
+    var rect = canvas.getBoundingClientRect();
+    var padX = 12;
+    var padY = 10;
+    var scale = Math.min((rect.width - padX * 2) / st.width, (rect.height - padY * 2) / st.height);
+    var ox = (rect.width - st.width * scale) * 0.5;
+    return (clientX - rect.left - ox) / Math.max(0.01, scale);
+  }
+
+  window.AlloyRender = {
+    handleEvents: handleEvents,
+    updateEffects: updateEffects,
+    renderWorld: renderWorld,
+    drawNextIcon: drawNextIcon,
+    drawTierIcon: drawTierIcon,
+    drawTitleArt: drawTitleArt,
+    screenToWorldX: screenToWorldX,
+    clearEffects: function () {
+      sparks.length = 0;
+      rings.length = 0;
+      floaters.length = 0;
+      shakeMag = 0;
+    }
+  };
+})();
+
+</script>
+  <script>
+/* Game orchestration, CrazyGames SDK v3 lifecycle, inputs, shop UI, tutorials, & test hooks. */
+(function () {
+  'use strict';
+
+  var Core = window.AlloyCore;
+  var I18n = window.I18n;
+  var Audio = window.AlloyAudio;
+  var Render = window.AlloyRender;
+  var Platform = window.Platform;
+
+  var SAVE_KEY = 'alloy_merge_save_v1';
+  var TUT_KEY = 'alloy_merge_tut_done';
+  var MUTE_KEY = 'alloy_merge_muted';
+
+  var canvas = document.getElementById('world');
+  var nextCanvas = document.getElementById('next-canvas');
+  var titleArt = document.getElementById('title-art');
+  var titleOverlay = document.getElementById('title-overlay');
+  var modalOverlay = document.getElementById('modal-overlay');
+  var modalTitle = document.getElementById('modal-title');
+  var modalBody = document.getElementById('modal-body');
+  var modalActions = document.getElementById('modal-actions');
+
+  var shopPanel = document.getElementById('shop-panel');
+  var btnShopToggle = document.getElementById('btn-shop-toggle');
+  var btnShopClose = document.getElementById('btn-shop-close');
+  var shopBadge = document.getElementById('shop-badge');
+
+  var tutBanner = document.getElementById('tutorial-banner');
+  var tutBadge = document.getElementById('tutorial-step-badge');
+  var tutText = document.getElementById('tutorial-text');
+
+  var st = null;
+  var mode = 'title'; // 'title' | 'playing' | 'paused' | 'gameover' | 'help' | 'prestigeConfirm'
+  var tutorialDone = false;
+  var tutStep = 0; // 0 = off, 1..3 = active step
+  var tutStepTimer = 0;
+  var runTime = 0;
+  var adRevivedRun = false;
+  var keysDown = { left: false, right: false };
+  var pointerDownOnCanvas = false;
+  var saveAcc = 0;
+  var lastDangerBeep = 0;
+  var lastUiState = '';
+
+  function loadPersisted() {
+    var raw = Platform.load(SAVE_KEY);
+    if (!raw) return {};
+    try {
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function persistState() {
+    if (!st) return;
+    Platform.save(SAVE_KEY, JSON.stringify(Core.exportPersistence(st)));
+  }
+
+  function showToast(msg) {
+    var wrap = document.getElementById('toasts');
+    if (!wrap) return;
+    var el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 2400);
+  }
+
+  function buildEvoStrip() {
+    var strip = document.getElementById('evo-strip');
+    if (!strip) return;
+    strip.innerHTML = '';
+    for (var i = 0; i < Core.TIERS.length; i++) {
+      var node = document.createElement('div');
+      node.className = 'evo-node';
+      node.dataset.tier = String(i);
+      node.title = I18n.tierName(i);
+      var c = document.createElement('canvas');
+      c.width = 28;
+      c.height = 28;
+      Render.drawTierIcon(c, i);
+      node.appendChild(c);
+      strip.appendChild(node);
+      if (i < Core.TIERS.length - 1) {
+        var arr = document.createElement('span');
+        arr.className = 'evo-arrow';
+        arr.textContent = '›';
+        strip.appendChild(arr);
+      }
+    }
+  }
+
+  function buildShopList() {
+    var list = document.getElementById('upgrade-list');
+    if (!list) return;
+    list.innerHTML = '';
+    for (var i = 0; i < Core.UPGRADE_DEFS.length; i++) {
+      var def = Core.UPGRADE_DEFS[i];
+      var row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.id = 'up-row-' + def.id;
+
+      var info = document.createElement('div');
+      info.className = 'up-info';
+
+      var head = document.createElement('div');
+      head.className = 'up-title-line';
+      var nm = document.createElement('span');
+      nm.className = 'up-name';
+      nm.id = 'up-name-' + def.id;
+      var lv = document.createElement('span');
+      lv.className = 'up-lv';
+      lv.id = 'up-lv-' + def.id;
+      head.appendChild(nm);
+      head.appendChild(lv);
+
+      var desc = document.createElement('div');
+      desc.className = 'up-desc';
+      desc.id = 'up-desc-' + def.id;
+
+      info.appendChild(head);
+      info.appendChild(desc);
+
+      var btn = document.createElement('button');
+      btn.className = 'up-buy-btn';
+      btn.type = 'button';
+      btn.id = 'buy-' + def.id;
+      btn.dataset.upgradeId = def.id;
+      btn.addEventListener('click', (function (id) {
+        return function () {
+          Audio.unlock();
+          if (Core.buyUpgrade(st, id)) {
+            Audio.sfx.buy();
+            persistState();
+            var tx = I18n.upgradeText(id, Core.upgradeDisplayVars(st, id));
+            showToast(I18n.t('toastUpgrade', { name: tx.name, lv: st.upgrades[id] }));
+            if (tutStep === 3) finishTutorial();
+            syncUi(true);
+          }
+        };
+      })(def.id));
+
+      row.appendChild(info);
+      row.appendChild(btn);
+      list.appendChild(row);
+    }
+  }
+
+  function updateTutorialBanner() {
+    if (tutStep <= 0 || mode !== 'playing') {
+      tutBanner.hidden = true;
+      return;
+    }
+    tutBanner.hidden = false;
+    tutBadge.textContent = tutStep + '/3';
+    tutText.textContent = I18n.t('tut' + tutStep);
+  }
+
+  function finishTutorial() {
+    tutStep = 0;
+    tutorialDone = true;
+    Platform.save(TUT_KEY, '1');
+    updateTutorialBanner();
+  }
+
+  function syncMuteUi() {
+    var btn = document.getElementById('btn-mute');
+    if (btn) {
+      btn.classList.toggle('is-muted', Audio.isEffectivelyMuted());
+    }
+  }
+
+  function syncUi(force) {
+    if (!st) return;
+    var d = Core.upgradeStats(st);
+    var uiKey = [
+      I18n.lang(), st.score, Math.floor(st.coins), st.bestScore, st.maxTier,
+      st.nextTier, Math.round(st.fever), st.combo, st.feverTimer > 0 ? 1 : 0,
+      st.embers, JSON.stringify(st.upgrades), tutStep, mode
+    ].join('|');
+    if (!force && uiKey === lastUiState) return;
+    lastUiState = uiKey;
+
+    document.getElementById('hud-score').textContent = st.score.toLocaleString();
+    document.getElementById('hud-coins').textContent = Math.floor(st.coins).toLocaleString();
+    document.getElementById('hud-best').textContent = st.bestScore.toLocaleString();
+    document.getElementById('hud-max-tier').textContent = I18n.tierName(st.maxTier);
+    document.getElementById('shop-coins').textContent = Math.floor(st.coins).toLocaleString();
+    document.getElementById('shop-prestige-mult').textContent = 'x' + d.prestigeMult.toFixed(2);
+    document.getElementById('shop-ember-line').textContent = I18n.t('emberLine', {
+      n: st.embers,
+      pct: Math.round((d.prestigeMult - 1) * 100)
+    });
+
+    var feverBox = document.getElementById('fever-box');
+    var feverFill = document.getElementById('fever-fill');
+    var feverVal = document.getElementById('fever-val');
+    var feverLbl = document.getElementById('fever-label');
+    if (st.feverTimer > 0) {
+      feverBox.classList.add('active');
+      feverLbl.textContent = I18n.t('feverActive');
+      feverVal.textContent = st.feverTimer.toFixed(1) + 's';
+    } else {
+      feverBox.classList.remove('active');
+      feverLbl.textContent = I18n.t('fever');
+      feverVal.textContent = Math.round(st.fever) + '%';
+    }
+    feverFill.style.width = Math.min(100, Math.max(0, st.fever)) + '%';
+
+    var comboBox = document.getElementById('combo-box');
+    var comboMult = 1 + Math.max(0, st.combo - 1) * (d.comboStepPct / 100);
+    document.getElementById('hud-combo').textContent = 'x' + comboMult.toFixed(1);
+    comboBox.classList.toggle('hot', st.combo >= 2);
+
+    Render.drawNextIcon(nextCanvas, st.nextTier);
+    document.getElementById('next-name').textContent = I18n.tierName(st.nextTier);
+
+    // Evolution strip unlock states
+    var evoNodes = document.querySelectorAll('#evo-strip .evo-node');
+    for (var e = 0; e < evoNodes.length; e++) {
+      var tIdx = Number(evoNodes[e].dataset.tier);
+      evoNodes[e].classList.toggle('unlocked', tIdx <= st.allTimeMaxTier);
+      evoNodes[e].title = I18n.tierName(tIdx);
+    }
+
+    // Upgrade rows
+    var anyAffordable = false;
+    for (var u = 0; u < Core.UPGRADE_DEFS.length; u++) {
+      var def = Core.UPGRADE_DEFS[u];
+      var lv = st.upgrades[def.id] || 0;
+      var cost = Core.upgradeCost(def.id, lv);
+      var isMax = lv >= def.maxLv;
+      var canAfford = !isMax && st.coins >= cost;
+      if (canAfford) anyAffordable = true;
+
+      var row = document.getElementById('up-row-' + def.id);
+      row.classList.toggle('affordable', canAfford);
+      var tx = I18n.upgradeText(def.id, Core.upgradeDisplayVars(st, def.id));
+      document.getElementById('up-name-' + def.id).textContent = tx.name;
+      document.getElementById('up-lv-' + def.id).textContent = isMax ? I18n.t('max') : (I18n.t('lv') + lv + '/' + def.maxLv);
+      document.getElementById('up-desc-' + def.id).textContent = tx.desc;
+
+      var b = document.getElementById('buy-' + def.id);
+      b.disabled = !canAfford;
+      b.innerHTML = isMax
+        ? '<span>' + I18n.t('max') + '</span>'
+        : '<span>' + I18n.t('buy') + '</span><span>' + cost.toLocaleString() + '</span>';
+    }
+    shopBadge.hidden = !anyAffordable;
+
+    // Prestige card
+    var pot = Core.potentialEmbers(st);
+    var pBtn = document.getElementById('btn-prestige');
+    document.getElementById('prestige-embers').textContent = '+' + pot;
+    if (pot > 0) {
+      document.getElementById('prestige-desc').textContent = I18n.t('prestigeReady', { n: pot, pct: pot * 25 });
+      pBtn.disabled = false;
+    } else {
+      document.getElementById('prestige-desc').textContent = I18n.t('prestigeLocked');
+      pBtn.disabled = true;
+    }
+
+    updateTutorialBanner();
+    syncMuteUi();
+  }
+
+  function showModal(titleKey, bodyHtml, buttons) {
+    modalTitle.textContent = I18n.t(titleKey);
+    modalBody.innerHTML = bodyHtml;
+    modalActions.innerHTML = '';
+    for (var i = 0; i < buttons.length; i++) {
+      var spec = buttons[i];
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = spec.id || '';
+      b.className = spec.primary ? 'primary-btn' : 'secondary-btn';
+      b.textContent = spec.label;
+      b.addEventListener('click', spec.onClick);
+      modalActions.appendChild(b);
+    }
+    modalOverlay.hidden = false;
+  }
+
+  function hideModal() {
+    modalOverlay.hidden = true;
+  }
+
+  function setGameplay(playing) {
+    st.paused = !playing;
+    Platform.gameplay(playing);
+  }
+
+  function startPlay() {
+    Audio.unlock();
+    Audio.sfx.click();
+    titleOverlay.hidden = true;
+    hideModal();
+    mode = 'playing';
+    setGameplay(true);
+    if (!tutorialDone && st.dropsCount === 0) {
+      tutStep = 1;
+      tutStepTimer = 0;
+    }
+    syncUi(true);
+  }
+
+  function openPause() {
+    if (mode !== 'playing') return;
+    mode = 'paused';
+    setGameplay(false);
+    showModal('paused', '', [
+      {
+        id: 'btn-resume',
+        label: I18n.t('resume'),
+        primary: true,
+        onClick: function () {
+          Audio.unlock();
+          Audio.sfx.click();
+          hideModal();
+          mode = 'playing';
+          setGameplay(true);
+          syncUi(true);
+        }
+      },
+      {
+        id: 'btn-pause-retry',
+        label: I18n.t('retry'),
+        primary: false,
+        onClick: function () {
+          restartRun();
+        }
+      }
+    ]);
+    syncUi(true);
+  }
+
+  function openHelp() {
+    var prevMode = mode;
+    if (mode === 'playing') setGameplay(false);
+    mode = 'help';
+    showModal('helpTitle', I18n.t('helpBody'), [
+      {
+        id: 'btn-help-close',
+        label: I18n.t('close'),
+        primary: true,
+        onClick: function () {
+          hideModal();
+          if (prevMode === 'title') {
+            mode = 'title';
+          } else {
+            mode = 'playing';
+            setGameplay(true);
+          }
+          syncUi(true);
+        }
+      }
+    ]);
+  }
+
+  function openPrestigeConfirm() {
+    var pot = Core.potentialEmbers(st);
+    if (pot <= 0) return;
+    var prevMode = mode;
+    if (mode === 'playing') setGameplay(false);
+    mode = 'prestigeConfirm';
+    showModal('prestigeConfirmTitle', I18n.t('prestigeConfirmBody', { n: pot, pct: pot * 25 }), [
+      {
+        id: 'btn-confirm-reforge',
+        label: I18n.t('confirmReforge'),
+        primary: true,
+        onClick: function () {
+          Audio.unlock();
+          var gained = Core.performReforge(st);
+          if (gained > 0) {
+            Audio.sfx.reforge();
+            Platform.happytime();
+            Render.clearEffects();
+            persistState();
+            showToast(I18n.t('toastReforge', { n: gained }));
+          }
+          shopPanel.classList.remove('open');
+          hideModal();
+          titleOverlay.hidden = true;
+          adRevivedRun = false;
+          runTime = 0;
+          mode = 'playing';
+          setGameplay(true);
+          syncUi(true);
+        }
+      },
+      {
+        id: 'btn-cancel-reforge',
+        label: I18n.t('cancel'),
+        primary: false,
+        onClick: function () {
+          hideModal();
+          if (prevMode === 'title') {
+            mode = 'title';
+          } else {
+            mode = 'playing';
+            setGameplay(true);
+          }
+          syncUi(true);
+        }
+      }
+    ]);
+  }
+
+  function restartRun() {
+    var doReset = function () {
+      Audio.unlock();
+      Audio.sfx.click();
+      Core.startNewRun(st);
+      Render.clearEffects();
+      persistState();
+      adRevivedRun = false;
+      runTime = 0;
+      hideModal();
+      titleOverlay.hidden = true;
+      mode = 'playing';
+      setGameplay(true);
+      syncUi(true);
+    };
+
+    if (runTime >= 35 && Platform.hasAdSdk()) {
+      Platform.showAd('midgame', {
+        adFinished: doReset,
+        adError: doReset
+      });
+    } else {
+      doReset();
+    }
+  }
+
+  function openGameOver() {
+    mode = 'gameover';
+    setGameplay(false);
+    persistState();
+
+    var summaryHtml =
+      '<div class="summary-grid">' +
+      '<div class="summary-box"><span>' + I18n.t('finalScore') + '</span><strong>' + st.score.toLocaleString() + '</strong></div>' +
+      '<div class="summary-box"><span>' + I18n.t('earnedCoins') + '</span><strong>+' + Math.floor(st.runCoins).toLocaleString() + '</strong></div>' +
+      '<div class="summary-box"><span>' + I18n.t('bestAlloy') + '</span><strong>' + I18n.tierName(st.maxTier) + '</strong></div>' +
+      '</div>';
+
+    var btns = [];
+    if (!adRevivedRun && Platform.hasAdSdk()) {
+      btns.push({
+        id: 'btn-ad-revive',
+        label: I18n.t('watchAdBlast'),
+        primary: false,
+        onClick: function () {
+          Platform.showAd('rewarded', {
+            adFinished: function () {
+              adRevivedRun = true;
+              Core.meltTopLayer(st);
+              Render.handleEvents(st.events.splice(0));
+              hideModal();
+              mode = 'playing';
+              setGameplay(true);
+              showToast(I18n.t('toastMelt'));
+              syncUi(true);
+            },
+            adError: function () {
+              showToast(I18n.t('adUnavailable'));
+            }
+          });
+        }
+      });
+    }
+
+    btns.push({
+      id: 'btn-retry',
+      label: I18n.t('retry'),
+      primary: true,
+      onClick: restartRun
+    });
+
+    showModal('gameOver', summaryHtml, btns);
+    syncUi(true);
+  }
+
+  function processEvents() {
+    if (!st.events.length) return;
+    var evs = st.events.splice(0);
+    Render.handleEvents(evs);
+
+    for (var i = 0; i < evs.length; i++) {
+      var ev = evs[i];
+      if (ev.type === 'drop') {
+        Audio.sfx.drop(ev.tier);
+        if (tutStep === 1) {
+          tutStep = 2;
+          tutStepTimer = 0;
+        }
+      } else if (ev.type === 'clank') {
+        Audio.sfx.clank(ev.tier, ev.intensity);
+      } else if (ev.type === 'merge') {
+        Audio.sfx.merge(ev.tier, ev.combo);
+        if (ev.tier >= 5 || ev.combo >= 3) Platform.happytime();
+        if (ev.tier === 9) showToast(I18n.t('toastSolar'));
+        if (tutStep === 2) {
+          tutStep = 3;
+          tutStepTimer = 0;
+        }
+      } else if (ev.type === 'supernova') {
+        Audio.sfx.supernova();
+        Platform.happytime();
+      } else if (ev.type === 'feverStart') {
+        Audio.sfx.fever();
+        showToast(I18n.t('toastFever'));
+      } else if (ev.type === 'gameOver') {
+        openGameOver();
+      }
+    }
+  }
+
+  function bindInputs() {
+    document.getElementById('btn-play').addEventListener('click', startPlay);
+    document.getElementById('btn-pause').addEventListener('click', function () {
+      Audio.unlock();
+      if (mode === 'playing') openPause();
+      else if (mode === 'paused') {
+        hideModal();
+        mode = 'playing';
+        setGameplay(true);
+        syncUi(true);
+      }
+    });
+    document.getElementById('btn-help').addEventListener('click', function () {
+      Audio.unlock();
+      openHelp();
+    });
+    document.getElementById('btn-mute').addEventListener('click', function () {
+      Audio.unlock();
+      var next = !Audio.isUserMuted();
+      Audio.setUserMuted(next);
+      Platform.save(MUTE_KEY, next ? '1' : '0');
+      syncMuteUi();
+    });
+    document.getElementById('btn-lang').addEventListener('click', function () {
+      Audio.unlock();
+      Audio.sfx.click();
+      I18n.toggle();
+      syncUi(true);
+    });
+    document.getElementById('tutorial-skip').addEventListener('click', finishTutorial);
+    document.getElementById('btn-prestige').addEventListener('click', openPrestigeConfirm);
+
+    btnShopToggle.addEventListener('click', function () {
+      Audio.unlock();
+      Audio.sfx.click();
+      shopPanel.classList.toggle('open');
+    });
+    btnShopClose.addEventListener('click', function () {
+      shopPanel.classList.remove('open');
+    });
+
+    canvas.addEventListener('pointermove', function (e) {
+      if (mode !== 'playing') return;
+      var wx = Render.screenToWorldX(canvas, st, e.clientX);
+      Core.setAim(st, wx);
+    });
+
+    canvas.addEventListener('pointerdown', function (e) {
+      if (mode !== 'playing' || e.button > 0) return;
+      Audio.unlock();
+      pointerDownOnCanvas = true;
+      var wx = Render.screenToWorldX(canvas, st, e.clientX);
+      Core.setAim(st, wx);
+    });
+
+    window.addEventListener('pointerup', function (e) {
+      if (!pointerDownOnCanvas) return;
+      pointerDownOnCanvas = false;
+      if (mode !== 'playing') return;
+      var wx = Render.screenToWorldX(canvas, st, e.clientX);
+      Core.setAim(st, wx);
+      Core.dropCurrent(st);
+      processEvents();
+      syncUi(false);
+    });
+
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysDown.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keysDown.right = true;
+
+      if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+        if (mode === 'playing') {
+          e.preventDefault();
+          Audio.unlock();
+          Core.dropCurrent(st);
+          processEvents();
+          syncUi(false);
+        } else if (mode === 'title' && e.code === 'Space') {
+          e.preventDefault();
+          startPlay();
+        }
+      }
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (mode === 'playing') openPause();
+        else if (mode === 'paused') {
+          hideModal();
+          mode = 'playing';
+          setGameplay(true);
+          syncUi(true);
+        } else if (mode === 'help' || mode === 'prestigeConfirm') {
+          var closeBtn = document.getElementById('btn-help-close') || document.getElementById('btn-cancel-reforge');
+          if (closeBtn) closeBtn.click();
+        }
+      }
+      if (e.code === 'KeyM') {
+        document.getElementById('btn-mute').click();
+      }
+    });
+
+    window.addEventListener('keyup', function (e) {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysDown.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keysDown.right = false;
+    });
+
+    // Tab visibility & platform mute/ad listeners
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        Audio.setPlatformDucked(true);
+        if (mode === 'playing') openPause();
+        persistState();
+      } else {
+        Audio.setPlatformDucked(Platform.muted());
+      }
+      syncMuteUi();
+    });
+
+    window.addEventListener('blur', function () {
+      keysDown.left = false;
+      keysDown.right = false;
+      Audio.setPlatformDucked(true);
+      syncMuteUi();
+    });
+
+    window.addEventListener('focus', function () {
+      Audio.setPlatformDucked(Platform.muted());
+      syncMuteUi();
+    });
+
+    Platform.onMute(function (isMuted) {
+      Audio.setPlatformDucked(isMuted);
+      syncMuteUi();
+    });
+
+    Platform.onAd(function (isAdPlaying) {
+      Audio.setPlatformDucked(isAdPlaying || Platform.muted());
+      if (isAdPlaying && mode === 'playing') {
+        st.paused = true;
+      } else if (!isAdPlaying && mode === 'playing') {
+        st.paused = false;
+      }
+      syncMuteUi();
+    });
+  }
+
+  function stepFrame(dt) {
+    if (!st) return;
+
+    if (mode === 'playing') {
+      runTime += dt;
+      if (keysDown.left) Core.setAim(st, st.aimX - 280 * dt);
+      if (keysDown.right) Core.setAim(st, st.aimX + 280 * dt);
+
+      if (tutStep === 3) {
+        tutStepTimer += dt;
+        if (tutStepTimer > 12) finishTutorial();
+      }
+
+      Core.step(st, dt);
+      processEvents();
+
+      Audio.setFever(st.feverTimer > 0);
+      if (st.dangerLevel > 0.35) {
+        lastDangerBeep += dt;
+        if (lastDangerBeep > 0.85) {
+          lastDangerBeep = 0;
+          Audio.sfx.danger();
+        }
+      } else {
+        lastDangerBeep = 0.6;
+      }
+
+      saveAcc += dt;
+      if (saveAcc >= 4.0) {
+        saveAcc = 0;
+        persistState();
+      }
+    }
+
+    Render.updateEffects(dt, st);
+    syncUi(false);
+  }
+
+  function drawFrame() {
+    Render.renderWorld(canvas, st);
+  }
+
+  function boot() {
+    Platform.loading(true);
+
+    var saved = loadPersisted();
+    tutorialDone = Platform.load(TUT_KEY) === '1';
+    if (Platform.load(MUTE_KEY) === '1') {
+      Audio.setUserMuted(true);
+    }
+
+    st = Core.createState(saved);
+    I18n.applyDom();
+    buildEvoStrip();
+    buildShopList();
+    Render.drawTitleArt(titleArt);
+    bindInputs();
+    syncUi(true);
+
+    Platform.init().then(function () {
+      Audio.setPlatformDucked(Platform.muted());
+      syncMuteUi();
+      Platform.loading(false);
+      Platform.gameplay(false);
+    });
+
+    Platform.loop(stepFrame, drawFrame, function () {
+      persistState();
+    });
+  }
+
+  // Deterministic inspection & test hooks for automated verification
+  window.__alloyTest = {
+    state: function () { return st; },
+    mode: function () { return mode; },
+    core: Core,
+    platform: Platform,
+    audio: Audio,
+    i18n: I18n,
+    stepSim: function (seconds) {
+      var steps = Math.max(1, Math.round(seconds / 0.016));
+      var dt = seconds / steps;
+      for (var i = 0; i < steps; i++) {
+        stepFrame(dt);
+      }
+      drawFrame();
+    },
+    giveCoins: function (n) {
+      st.coins += n;
+      st.runCoins += n;
+      syncUi(true);
+    },
+    spawnPairAt: function (tier, x, y) {
+      var r = Core.TIERS[tier].r;
+      var a = Core.spawnIngot(st, tier, x - r * 0.96, y, 42, 0, false);
+      var b = Core.spawnIngot(st, tier, x + r * 0.96, y, -42, 0, false);
+      a.age = 0.06;
+      b.age = 0.06;
+    },
+    triggerOverflow: function () {
+      st.dangerTimer = Core.upgradeStats(st).dangerGrace;
+      st.dangerLevel = 1;
+      Core.spawnIngot(st, 4, st.width * 0.5, st.dangerY - 12, 0, 0, false);
+      st.bodies[st.bodies.length - 1].age = 3.0;
+      Core.step(st, 0.05);
+      processEvents();
+    },
+    saveNow: persistState
+  };
+
+  boot();
+})();
+
+</script>
+</body>
+</html>
