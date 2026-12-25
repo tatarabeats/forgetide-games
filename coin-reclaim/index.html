@@ -58,11 +58,13 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; user-select: none; -webkit-user-select: none; overflow: hidden; }
+html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+body { user-select: none; -webkit-user-select: none; }
 
 #game {
-  height: 100svh;
-  min-height: 480px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -337,8 +339,9 @@ kbd {
 
 /* スキルツリーモーダル */
 .tree-modal {
-  width: min(1080px, calc(100% - 28px));
-  height: min(760px, calc(100dvh - 28px));
+  width: min(1080px, calc(100% - 20px));
+  height: min(760px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
   border: 1px solid rgba(255, 218, 130, 0.42);
   margin: auto; padding: 0;
   color: #f8f4e4;
@@ -380,7 +383,7 @@ kbd {
 .tree-stage {
   position: relative;
   flex: 1;
-  min-height: 280px;
+  min-height: 120px;
   background: radial-gradient(circle at 50% 50%, rgba(36, 54, 68, 0.55), rgba(11, 18, 24, 0.92));
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -504,7 +507,9 @@ kbd {
 
 /* スタート／クリアモーダル */
 .intro-modal {
-  width: min(490px, calc(100% - 28px));
+  width: min(490px, calc(100% - 24px));
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
   border: 1px solid rgba(255, 216, 128, 0.45);
   margin: auto; padding: 0;
   color: #fff8e2;
@@ -598,13 +603,78 @@ kbd {
 }
 
 @media (max-height: 520px) {
-  .hud { padding: 8px 14px; }
-  .goal-center { padding: 5px 12px 7px; }
-  .remaining-wrap strong { font-size: 24px; }
-  .dashboard { bottom: 36px; }
-  .cargo-box, .nova-box { padding: 7px 10px; }
-  .intro { padding: 20px 24px; }
-  .intro h2 { font-size: 28px; }
+  .hud {
+    padding: 6px 12px;
+    grid-template-columns: auto minmax(200px, 380px) auto;
+    grid-template-rows: auto;
+    gap: 8px;
+  }
+  .left-col { grid-column: 1; grid-row: 1; }
+  .goal-center { grid-column: 2; grid-row: 1; padding: 4px 10px 6px; }
+  .options { grid-column: 3; grid-row: 1; }
+  .zone-pill { padding: 4px 9px; font-size: 11px; }
+  .options button { padding: 5px 9px; font-size: 11px; }
+  .remaining-wrap strong { font-size: 21px; }
+  .remaining-wrap .label, .remaining-wrap .unit { font-size: 11px; }
+  progress { height: 5px; margin-top: 4px; }
+  .mission-row { margin-top: 4px; gap: 6px; }
+  .objective-line { font-size: 10.5px; }
+  .notice { top: 88px; font-size: 12px; padding: 5px 12px; }
+  .dashboard { bottom: 32px; left: 12px; right: 12px; gap: 10px; }
+  .gauges { width: 206px; gap: 5px; }
+  .cargo-box, .nova-box { padding: 6px 9px; border-radius: 9px; }
+  .cargo-box strong { font-size: 16px; }
+  .cargo-box p { margin-top: 3px; font-size: 10px; }
+  .nova-box strong { font-size: 11.5px; }
+  .tree-launcher { width: 236px; padding: 7px 11px; border-radius: 9px; }
+  .tl-mid { margin: 3px 0 4px; }
+  .tl-mid strong { font-size: 18px; }
+  .tl-bot span { font-size: 10px; }
+  .controls-bar { bottom: 5px; padding: 3px 12px; gap: 10px; font-size: 10.5px; }
+  kbd { height: 18px; min-width: 20px; font-size: 9.5px; padding: 0 4px; }
+  .intro { padding: 18px 22px; }
+  .intro h2 { font-size: 26px; margin: 6px 0 10px; }
+  .intro-sub { font-size: 13px; line-height: 1.45; margin-bottom: 14px; }
+  .intro button { padding: 8px 15px; font-size: 13.5px; }
+  .tree-shell { padding: 8px 12px; gap: 6px; }
+  .tree-header h2 { font-size: 17px; }
+  .tree-detail { padding: 7px 10px; }
+  .td-buy-btn { padding: 7px 12px; font-size: 12.5px; }
+  #game[data-input="touch"] .dashboard { bottom: 8px; }
+  #game[data-input="touch"] .touch-controls { bottom: 118px; }
+  .touch-move { width: 64px; height: 64px; font-size: 11px; }
+  .touch-controls button { width: 48px; height: 48px; font-size: 11px; }
+}
+
+@media (max-height: 390px) {
+  .hud { padding: 4px 8px; grid-template-columns: auto minmax(170px, 310px) auto; gap: 6px; }
+  .goal-center { padding: 3px 8px 4px; border-radius: 8px; }
+  .remaining-wrap strong { font-size: 17px; }
+  .mission-row { margin-top: 2px; }
+  .step-progress { display: none; }
+  .zone-pill { padding: 3px 7px; font-size: 10px; }
+  .options button { padding: 3px 7px; font-size: 10px; }
+  .dashboard { bottom: 25px; left: 8px; right: 8px; gap: 8px; }
+  .gauges { width: 172px; max-width: 44%; gap: 4px; }
+  .cargo-box, .nova-box { padding: 4px 7px; }
+  .cargo-box strong { font-size: 14px; }
+  .cargo-box p { display: none; }
+  .row span { font-size: 10px; }
+  .nova-box strong { font-size: 10px; }
+  .tree-launcher { width: 196px; max-width: 48%; padding: 5px 8px; }
+  .tl-title { font-size: 11px; }
+  .tl-mid { margin: 2px 0; }
+  .tl-mid strong { font-size: 15px; }
+  .tl-bot { display: none; }
+  .controls-bar { bottom: 3px; padding: 2px 9px; gap: 7px; font-size: 9.5px; }
+  .intro { padding: 12px 16px; }
+  .intro h2 { font-size: 21px; margin: 4px 0 6px; }
+  .intro-sub { font-size: 11.5px; line-height: 1.35; margin-bottom: 10px; }
+  .intro button { padding: 6px 13px; font-size: 12.5px; }
+  .tree-legend { display: none; }
+  .tree-node { width: 32px; height: 32px; font-size: 13px; }
+  #game[data-input="touch"] .dashboard { bottom: 6px; }
+  #game[data-input="touch"] .touch-controls { bottom: 86px; }
 }
 
 </style>
